@@ -1273,13 +1273,6 @@
           default: {
             const formatted = formatBigIntWithCommas(totalNsBig);
             if (dp === 0) {
-              const lastCommaIdx = formatted.lastIndexOf(',');
-              if (lastCommaIdx !== -1) {
-                return {
-                  mainText: `${signPrefix}${formatted.slice(0, lastCommaIdx + 1)}`,
-                  subText: formatted.slice(lastCommaIdx + 1)
-                };
-              }
               return {
                 mainText: `${signPrefix}${formatted}`,
                 subText: ''
