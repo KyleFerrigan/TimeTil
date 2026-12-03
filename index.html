@@ -91,6 +91,27 @@
         <span id="fps-counter" class="hidden md:inline opacity-70 tabular-nums">FPS: --</span>
         <span id="clock-utc" class="hidden sm:inline tabular-nums font-medium">UTC --:--:--</span>
 
+        <!-- Inconspicuous Pipe Toggle -->
+        <button
+          id="pipe-toggle"
+          type="button"
+          aria-pressed="false"
+          title="Pipe"
+          class="btn btn-ghost btn-xs btn-circle opacity-30 hover:opacity-75 transition-opacity select-none text-xs"
+        >
+          <span id="pipe-icon" class="grayscale">🪈</span>
+        </button>
+
+        <!-- Temporary Debug Trigger for Pipe Sound -->
+        <button
+          id="pipe-debug-play"
+          type="button"
+          title="Debug: Play Pipe Now"
+          class="btn btn-ghost btn-xs border border-base-300 font-mono text-[10px] opacity-60 hover:opacity-100"
+        >
+          TEST
+        </button>
+
         <!-- DaisyUI Light / Dark Mode Swap Toggle -->
         <label class="swap swap-rotate btn btn-ghost btn-xs sm:btn-sm btn-circle border border-base-300" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
           <input id="theme-toggle" type="checkbox" checked />
@@ -523,6 +544,9 @@
       // --- DOM References ---
       const elHtml = document.documentElement;
       const elThemeToggle = document.getElementById('theme-toggle');
+      const elPipeToggle = document.getElementById('pipe-toggle');
+      const elPipeDebugPlay = document.getElementById('pipe-debug-play');
+      const elPipeIcon = document.getElementById('pipe-icon');
       const elStatusDot = document.getElementById('status-dot');
       const elTimerCountBadge = document.getElementById('timer-count-badge');
       const elDashboardTabCount = document.getElementById('dashboard-tab-count');
@@ -531,10 +555,14 @@
       const elViewFocus = document.getElementById('view-focus');
       const elViewDashboard = document.getElementById('view-dashboard');
 
-      const elFpsCounter = document.getElementById('fps-counter');
+      const elFps = document.getElementById('fps-counter');
       const elClockUtc = document.getElementById('clock-utc');
 
-      // Focus View Controls
+      const elGlobalToast = document.getElementById('global-toast');
+      const elGlobalToastInner = document.getElementById('global-toast-inner');
+      const elGlobalToastText = document.getElementById('global-toast-text');
+
+      // Focus View DOM
       const elFocusTimerPills = document.getElementById('focus-timer-pills');
       const elBtnFocusAddTimer = document.getElementById('btn-focus-add-timer');
       const elEventInput = document.getElementById('event-name');
@@ -547,16 +575,17 @@
       const elFeedback = document.getElementById('feedback-banner');
       const elUnitButtons = document.querySelectorAll('.unit-btn');
       const elPresetButtons = document.querySelectorAll('.preset-btn');
+
+      // Focus Decimals Control DOM
       const elFocusDecimalsControl = document.getElementById('focus-decimals-control');
-      const elFocusDecimalsValue = document.getElementById('focus-decimals-value');
       const elBtnDecimalsDec = document.getElementById('btn-decimals-dec');
       const elBtnDecimalsInc = document.getElementById('btn-decimals-inc');
+      const elFocusDecimalsValue = document.getElementById('focus-decimals-value');
 
-      // Focus View Readouts
-      const elDisplayTitle = document.getElementById('display-event-title');
-      const elDisplayStartIso = document.getElementById('display-start-iso');
-      const elDisplayTargetIso = document.getElementById('display-target-iso');
       const elPolarityBadge = document.getElementById('polarity-badge');
+      const elDisplayTitle = document.getElementById('display-event-title');
+      const elDisplayTargetIso = document.getElementById('display-target-iso');
+      const elDisplayStartIso = document.getElementById('display-start-iso');
 
       const elReadoutStandard = document.getElementById('readout-standard');
       const elValDays = document.getElementById('val-days');
@@ -575,7 +604,7 @@
       const elProgressPercent = document.getElementById('progress-percent');
       const elProgressBar = document.getElementById('progress-bar');
 
-      // Dashboard View Controls
+      // Dashboard View DOM
       const elBtnDashToggleCreate = document.getElementById('btn-dash-toggle-create');
       const elDashCreateForm = document.getElementById('dash-create-form');
       const elDashNewName = document.getElementById('dash-new-name');
@@ -584,29 +613,22 @@
       const elBtnDashCancelCreate = document.getElementById('btn-dash-cancel-create');
       const elDashboardGrid = document.getElementById('dashboard-grid');
 
-      // Global Toast
-      const elGlobalToast = document.getElementById('global-toast');
-      const elGlobalToastInner = document.getElementById('global-toast-inner');
-      const elGlobalToastText = document.getElementById('global-toast-text');
+      // --- Theme Management ---
+      function applyTheme(theme) {
+        const normalized = theme === 'light' ? 'light' : 'dark';
+        state.theme = normalized;
+        elHtml.setAttribute('data-theme', normalized);
+        elThemeToggle.checked = normalized === 'dark';
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, normalized);
+        } catch (_) {}
+      }
+
+      // --- Toast & Feedback Helpers ---
       let toastTimeout = null;
-
-      // --- Helpers ---
-      function generateId() {
-        return 'tmr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
-      }
-
-      function clampDecimals(val) {
-        const num = Number(val);
-        if (!Number.isFinite(num)) return 0;
-        return Math.min(MAX_DECIMALS, Math.max(MIN_DECIMALS, Math.round(num)));
-      }
-
-      function showToast(message, type = 'success') {
+      function showToast(message, variant = 'success') {
         elGlobalToastText.textContent = message;
-        elGlobalToastInner.classList.remove('alert-success', 'alert-error', 'alert-info');
-        elGlobalToastInner.classList.add(
-          type === 'error' ? 'alert-error' : type === 'info' ? 'alert-info' : 'alert-success'
-        );
+        elGlobalToastInner.className = `alert ${variant === 'error' ? 'alert-error' : 'alert-success'} shadow-lg font-mono text-xs py-2.5 px-4`;
         elGlobalToast.classList.remove('hidden');
         if (toastTimeout) clearTimeout(toastTimeout);
         toastTimeout = setTimeout(() => {
@@ -614,108 +636,118 @@
         }, 2800);
       }
 
+      let inlineFeedbackTimeout = null;
       function showInlineFeedback(message, isError = false) {
         elFeedback.textContent = message;
-        elFeedback.className = `text-xs font-mono font-medium ${isError ? 'text-error' : 'text-success'}`;
+        elFeedback.className = `text-xs font-mono ${isError ? 'text-error' : 'text-success'}`;
         elFeedback.classList.remove('hidden');
-        setTimeout(() => {
+        if (inlineFeedbackTimeout) clearTimeout(inlineFeedbackTimeout);
+        inlineFeedbackTimeout = setTimeout(() => {
           elFeedback.classList.add('hidden');
         }, 3200);
       }
 
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+      // --- Formatting Helpers ---
+      function pad2(num) {
+        return String(num).padStart(2, '0');
       }
 
-      // --- Theme Management ---
-      function applyTheme(theme) {
-        const resolved = theme === 'light' ? 'light' : 'dark';
-        state.theme = resolved;
-        elHtml.setAttribute('data-theme', resolved);
-        elThemeToggle.checked = resolved === 'dark';
-        try {
-          localStorage.setItem(THEME_STORAGE_KEY, resolved);
-        } catch (_) {}
+      function pad3(num) {
+        return String(num).padStart(3, '0');
       }
 
-      // --- Shareable URL Builder (Does NOT mutate current window.location) ---
-      function buildShareUrlForTimer(timer) {
-        const url = new URL(window.location.origin + window.location.pathname);
-        url.searchParams.set('event', timer.eventName);
-        url.searchParams.set('start', String(Math.floor(timer.startTimeMs)));
-        url.searchParams.set('target', String(Math.floor(timer.targetTimeMs)));
-        url.searchParams.set('unit', timer.unit);
-        url.searchParams.set('dp', String(clampDecimals(timer.decimals)));
-        url.searchParams.set('theme', state.theme);
-        return url.toString();
+      function clampDecimals(val) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return MIN_DECIMALS;
+        return Math.max(MIN_DECIMALS, Math.min(MAX_DECIMALS, Math.floor(n)));
       }
 
-      async function copyShareLinkForTimer(timer) {
-        const shareUrl = buildShareUrlForTimer(timer);
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(shareUrl);
-            showToast(`Copied share link for "${timer.eventName}"`);
-            return;
+      function toLocalDatetimeInputString(date) {
+        const y = date.getFullYear();
+        const m = pad2(date.getMonth() + 1);
+        const d = pad2(date.getDate());
+        const hh = pad2(date.getHours());
+        const mm = pad2(date.getMinutes());
+        const ss = pad2(date.getSeconds());
+        return `${y}-${m}-${d}T${hh}:${mm}:${ss}`;
+      }
+
+      function formatUtcStamp(epochMs) {
+        const d = new Date(epochMs);
+        if (Number.isNaN(d.getTime())) return 'INVALID TIMESTAMP';
+        return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())} UTC`;
+      }
+
+      function formatBigIntWithCommas(bigVal) {
+        const str = bigVal.toString();
+        return str.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      /**
+       * Formats an exact BigInt nanosecond count into integer & post-decimal parts
+       * for any non-standard unit and requested decimal precision (0 to 3).
+       */
+      function formatSingleUnitParts(absNs, unit, decimals) {
+        const dp = clampDecimals(decimals);
+        let divisor = 1n;
+
+        if (unit === 'hours') divisor = 3600000000000n;
+        else if (unit === 'minutes') divisor = 60000000000n;
+        else if (unit === 'seconds') divisor = 1000000000n;
+        else if (unit === 'microseconds') divisor = 1000n;
+        else if (unit === 'nanoseconds') divisor = 1n;
+
+        const wholePart = absNs / divisor;
+        const mainStr = formatBigIntWithCommas(wholePart);
+
+        if (dp === 0) {
+          return { main: mainStr, sub: '' };
+        }
+
+        const rem = absNs % divisor;
+        const scale = 10n ** BigInt(dp);
+        const fracVal = (rem * scale) / divisor;
+        const fracStr = fracVal.toString().padStart(dp, '0');
+        return { main: mainStr, sub: `.${fracStr}` };
+      }
+
+      function applyDynamicFontScale(containerEl, totalChars, isCard = false) {
+        if (isCard) {
+          if (totalChars > 22) {
+            containerEl.className = 'font-mono font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-lg sm:text-xl';
+          } else if (totalChars > 16) {
+            containerEl.className = 'font-mono font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-xl sm:text-2xl';
+          } else {
+            containerEl.className = 'font-mono font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-2xl sm:text-3xl';
           }
-        } catch (_) {}
-
-        try {
-          const tempInput = document.createElement('input');
-          tempInput.value = shareUrl;
-          document.body.appendChild(tempInput);
-          tempInput.select();
-          document.execCommand('copy');
-          document.body.removeChild(tempInput);
-          showToast(`Copied share link for "${timer.eventName}"`);
-        } catch (_) {
-          showToast('Unable to access clipboard.', 'error');
+        } else {
+          if (totalChars > 24) {
+            containerEl.className = 'font-mono font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-xl sm:text-3xl lg:text-4xl';
+          } else if (totalChars > 18) {
+            containerEl.className = 'font-mono font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-2xl sm:text-4xl lg:text-5xl';
+          } else {
+            containerEl.className = 'font-mono font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-3xl sm:text-5xl lg:text-6xl';
+          }
         }
       }
 
-      function readIncomingUrlParams() {
-        try {
-          const params = new URLSearchParams(window.location.search);
-          const rawStart = params.get('start');
-          const rawTarget = params.get('target');
-          const rawUnit = params.get('unit');
-          const rawDp = params.get('dp');
-          const rawTheme = params.get('theme');
-          const rawEvent = params.get('event');
-
-          const parseEpoch = (val) => {
-            if (!val) return null;
-            if (/^\d+$/.test(val)) {
-              const num = Number(val);
-              return Number.isFinite(num) ? num : null;
-            }
-            const parsed = new Date(val).getTime();
-            return Number.isNaN(parsed) ? null : parsed;
-          };
-
-          const startMs = parseEpoch(rawStart);
-          const targetMs = parseEpoch(rawTarget);
-          const hasSharedTimer = rawEvent !== null || startMs !== null || targetMs !== null || rawUnit !== null;
-
-          return {
-            hasSharedTimer,
-            event: rawEvent !== null ? rawEvent : null,
-            startMs,
-            targetMs,
-            unit: VALID_UNITS.includes(rawUnit) ? rawUnit : null,
-            decimals: rawDp !== null && /^\d+$/.test(rawDp) ? clampDecimals(rawDp) : 0,
-            theme: rawTheme === 'light' || rawTheme === 'dark' ? rawTheme : null
-          };
-        } catch (_) {
-          return { hasSharedTimer: false };
-        }
+      // --- Timer Data Model & Persistence ---
+      function generateTimerId() {
+        return `tmr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
       }
 
-      // --- Persistence (localStorage) ---
+      function createTimerObject({ id, eventName, startTimeMs, targetTimeMs, unit, decimals }) {
+        const now = Date.now();
+        return {
+          id: id || generateTimerId(),
+          eventName: (eventName || 'NEW COUNTDOWN').trim().slice(0, 48),
+          startTimeMs: Number.isFinite(startTimeMs) ? startTimeMs : now,
+          targetTimeMs: Number.isFinite(targetTimeMs) ? targetTimeMs : now + 3600000,
+          unit: VALID_UNITS.includes(unit) ? unit : 'standard',
+          decimals: clampDecimals(decimals ?? 0)
+        };
+      }
+
       function saveTimersToStorage() {
         try {
           const payload = {
@@ -733,88 +765,284 @@
           if (!raw) return null;
           const parsed = JSON.parse(raw);
           if (!parsed || !Array.isArray(parsed.timers) || parsed.timers.length === 0) return null;
-
-          const validTimers = parsed.timers
-            .filter(
-              (t) =>
-                t &&
-                typeof t.id === 'string' &&
-                typeof t.eventName === 'string' &&
-                Number.isFinite(t.startTimeMs) &&
-                Number.isFinite(t.targetTimeMs) &&
-                VALID_UNITS.includes(t.unit)
-            )
-            .map((t) => ({
-              ...t,
-              decimals: clampDecimals(t.decimals ?? 0)
-            }));
-          if (validTimers.length === 0) return null;
-
+          const validTimers = parsed.timers.map((t) => createTimerObject(t));
+          const activeExists = validTimers.some((t) => t.id === parsed.activeTimerId);
           return {
-            activeTimerId: parsed.activeTimerId,
-            timers: validTimers
+            timers: validTimers,
+            activeTimerId: activeExists ? parsed.activeTimerId : validTimers[0].id
           };
         } catch (_) {
           return null;
         }
       }
 
-      // --- Formatting Helpers ---
-      function toLocalDatetimeInputString(dateObj) {
-        const pad = (n) => String(n).padStart(2, '0');
-        return (
-          `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}` +
-          `T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}:${pad(dateObj.getSeconds())}`
-        );
-      }
-
-      function formatUtcStamp(epochMs) {
-        const d = new Date(epochMs);
-        const pad = (n) => String(n).padStart(2, '0');
-        return (
-          `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ` +
-          `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`
-        );
-      }
-
-      function formatBigIntWithCommas(bigVal) {
-        const isNeg = bigVal < 0n;
-        const digits = (isNeg ? -bigVal : bigVal).toString();
-        const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return isNeg ? `-${formatted}` : formatted;
-      }
-
-      function pad2(n) {
-        return String(n).padStart(2, '0');
-      }
-
-      // --- Multi-Timer CRUD Operations ---
       function getActiveTimer() {
-        return state.timers.find((t) => t.id === state.activeTimerId) || state.timers[0] || null;
+        return state.timers.find((t) => t.id === state.activeTimerId) || state.timers[0];
       }
 
-      function createTimerObject({ eventName, startTimeMs, targetTimeMs, unit = 'standard', decimals = 0 }) {
+      // --- Shareable Single-Timer URL Builder (Only on Copy Link, Never Mutates Address Bar) ---
+      function buildShareUrlForTimer(timer) {
+        const url = new URL(window.location.href);
+        url.search = '';
+        url.searchParams.set('event', timer.eventName);
+        url.searchParams.set('start', String(Math.round(timer.startTimeMs)));
+        url.searchParams.set('target', String(Math.round(timer.targetTimeMs)));
+        url.searchParams.set('unit', timer.unit);
+        if (timer.unit !== 'standard') {
+          url.searchParams.set('dp', String(clampDecimals(timer.decimals ?? 0)));
+        }
+        url.searchParams.set('theme', state.theme);
+        return url.toString();
+      }
+
+      async function copyShareLinkForTimer(timer) {
+        const shareUrl = buildShareUrlForTimer(timer);
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          showToast(`Copied share link for "${timer.eventName}"`);
+        } catch (_) {
+          const tempInput = document.createElement('input');
+          tempInput.value = shareUrl;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+          showToast(`Copied share link for "${timer.eventName}"`);
+        }
+      }
+
+      function readIncomingUrlParams() {
+        const params = new URLSearchParams(window.location.search);
+        const eventParam = params.get('event');
+        const startParam = params.get('start');
+        const targetParam = params.get('target');
+        const unitParam = params.get('unit');
+        const dpParam = params.get('dp');
+        const themeParam = params.get('theme');
+
+        const hasSharedTimer = Boolean(eventParam || targetParam || startParam || unitParam);
+        const parsedStart = startParam && !Number.isNaN(Number(startParam)) ? Number(startParam) : null;
+        const parsedTarget = targetParam && !Number.isNaN(Number(targetParam)) ? Number(targetParam) : null;
+        const parsedDecimals = dpParam !== null && !Number.isNaN(Number(dpParam)) ? clampDecimals(Number(dpParam)) : 0;
+
         return {
-          id: generateId(),
-          eventName: (eventName || 'UNTITLED EVENT').trim(),
-          startTimeMs,
-          targetTimeMs,
-          unit: VALID_UNITS.includes(unit) ? unit : 'standard',
-          decimals: clampDecimals(decimals)
+          hasSharedTimer,
+          event: eventParam,
+          startMs: parsedStart,
+          targetMs: parsedTarget,
+          unit: VALID_UNITS.includes(unitParam) ? unitParam : null,
+          decimals: parsedDecimals,
+          theme: themeParam === 'light' || themeParam === 'dark' ? themeParam : null
         };
       }
 
-      function addTimer(timerObj, switchToFocus = false) {
-        state.timers.push(timerObj);
-        if (!state.activeTimerId || switchToFocus) {
-          state.activeTimerId = timerObj.id;
+      // --- UI Synchronization & View Switching ---
+      function updateTimerCountsUi() {
+        const count = state.timers.length;
+        elTimerCountBadge.textContent = `${count} ${count === 1 ? 'TIMER' : 'TIMERS'}`;
+        elDashboardTabCount.textContent = String(count);
+        if (count > 1) {
+          elBtnDeleteFocused.classList.remove('hidden');
+        } else {
+          elBtnDeleteFocused.classList.add('hidden');
         }
+      }
+
+      function switchWorkspaceView(viewName) {
+        state.view = viewName === 'dashboard' ? 'dashboard' : 'focus';
+        if (state.view === 'focus') {
+          elViewFocus.classList.remove('hidden');
+          elViewFocus.classList.add('flex');
+          elViewDashboard.classList.add('hidden');
+          elViewDashboard.classList.remove('flex');
+
+          elNavFocus.classList.add('btn-primary');
+          elNavFocus.classList.remove('btn-ghost');
+          elNavFocus.setAttribute('aria-selected', 'true');
+
+          elNavDashboard.classList.remove('btn-primary');
+          elNavDashboard.classList.add('btn-ghost');
+          elNavDashboard.setAttribute('aria-selected', 'false');
+
+          renderFocusTimerPills();
+          loadTimerIntoFocusEditor(getActiveTimer());
+        } else {
+          elViewFocus.classList.add('hidden');
+          elViewFocus.classList.remove('flex');
+          elViewDashboard.classList.remove('hidden');
+          elViewDashboard.classList.add('flex');
+
+          elNavDashboard.classList.add('btn-primary');
+          elNavDashboard.classList.remove('btn-ghost');
+          elNavDashboard.setAttribute('aria-selected', 'true');
+
+          elNavFocus.classList.remove('btn-primary');
+          elNavFocus.classList.add('btn-ghost');
+          elNavFocus.setAttribute('aria-selected', 'false');
+
+          renderDashboardGrid();
+        }
+      }
+
+      function renderFocusTimerPills() {
+        elFocusTimerPills.innerHTML = '';
+        state.timers.forEach((timer, idx) => {
+          const isActive = timer.id === state.activeTimerId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isActive
+            ? 'btn btn-xs sm:btn-sm btn-primary font-mono text-xs flex-nowrap items-center gap-1.5 max-w-[220px] sm:max-w-[260px]'
+            : 'btn btn-xs sm:btn-sm btn-ghost border border-base-300 font-mono text-xs flex-nowrap items-center gap-1.5 max-w-[220px] sm:max-w-[260px]';
+
+          const indexSpan = document.createElement('span');
+          indexSpan.className = 'opacity-65 shrink-0';
+          indexSpan.textContent = `#${idx + 1}`;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'truncate min-w-0';
+          nameSpan.textContent = timer.eventName;
+
+          btn.appendChild(indexSpan);
+          btn.appendChild(nameSpan);
+
+          btn.addEventListener('click', () => {
+            state.activeTimerId = timer.id;
+            saveTimersToStorage();
+            renderFocusTimerPills();
+            loadTimerIntoFocusEditor(timer);
+          });
+          elFocusTimerPills.appendChild(btn);
+        });
+      }
+
+      function loadTimerIntoFocusEditor(timer) {
+        if (!timer) return;
+        elEventInput.value = timer.eventName;
+        elStartInput.value = toLocalDatetimeInputString(new Date(timer.startTimeMs));
+        elTargetInput.value = toLocalDatetimeInputString(new Date(timer.targetTimeMs));
+        elDisplayTitle.textContent = timer.eventName;
+        elDisplayStartIso.textContent = `(${formatUtcStamp(timer.startTimeMs)} →)`;
+        elDisplayTargetIso.textContent = formatUtcStamp(timer.targetTimeMs);
+        applyFocusUnitUi(timer.unit, timer.decimals);
+      }
+
+      function applyFocusUnitUi(unit, decimals = 0) {
+        elUnitButtons.forEach((btn) => {
+          const isSelected = btn.dataset.unit === unit;
+          btn.setAttribute('aria-selected', String(isSelected));
+          if (isSelected) {
+            btn.classList.add('btn-primary');
+            btn.classList.remove('btn-ghost');
+          } else {
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-ghost');
+          }
+        });
+
+        if (unit === 'standard') {
+          elReadoutStandard.classList.remove('hidden');
+          elReadoutStandard.classList.add('grid');
+          elReadoutSingle.classList.add('hidden');
+          elReadoutSingle.classList.remove('flex');
+          elFocusDecimalsControl.classList.add('hidden');
+          elFocusDecimalsControl.classList.remove('flex');
+        } else {
+          elReadoutStandard.classList.add('hidden');
+          elReadoutStandard.classList.remove('grid');
+          elReadoutSingle.classList.remove('hidden');
+          elReadoutSingle.classList.add('flex');
+          elFocusDecimalsControl.classList.remove('hidden');
+          elFocusDecimalsControl.classList.add('flex');
+          elFocusDecimalsValue.textContent = String(clampDecimals(decimals));
+
+          const meta = UNIT_META[unit];
+          elSinglePrefix.textContent = meta.prefix;
+          elSingleBadge.textContent = meta.badge;
+        }
+      }
+
+      function applyFocusEditorChanges(silent = false) {
+        const timer = getActiveTimer();
+        if (!timer) return;
+
+        const nameVal = elEventInput.value.trim() || 'UNTITLED EVENT';
+        const rawStart = elStartInput.value;
+        const rawTarget = elTargetInput.value;
+
+        if (!rawTarget) {
+          if (!silent) showInlineFeedback('ERROR: Select a valid target date & time.', true);
+          return;
+        }
+
+        const parsedTarget = new Date(rawTarget).getTime();
+        if (Number.isNaN(parsedTarget)) {
+          if (!silent) showInlineFeedback('ERROR: Target timestamp could not be parsed.', true);
+          return;
+        }
+
+        let parsedStart = timer.startTimeMs;
+        if (rawStart) {
+          const candidateStart = new Date(rawStart).getTime();
+          if (!Number.isNaN(candidateStart)) {
+            parsedStart = candidateStart;
+          }
+        }
+
+        timer.eventName = nameVal;
+        timer.startTimeMs = parsedStart;
+        timer.targetTimeMs = parsedTarget;
+
+        elDisplayTitle.textContent = timer.eventName;
+        elDisplayStartIso.textContent = `(${formatUtcStamp(timer.startTimeMs)} →)`;
+        elDisplayTargetIso.textContent = formatUtcStamp(timer.targetTimeMs);
+
         saveTimersToStorage();
         renderFocusTimerPills();
-        renderDashboardGrid();
+
+        if (!silent) {
+          showInlineFeedback('LOCKED: Target coordinates updated.');
+        }
+      }
+
+      function applyQuickPreset(presetKey) {
+        const timer = getActiveTimer();
+        if (!timer) return;
+
+        const now = new Date();
+        let target = new Date(now.getTime());
+
+        if (presetKey === '10s') target = new Date(now.getTime() + 10 * 1000);
+        else if (presetKey === '1m') target = new Date(now.getTime() + 60 * 1000);
+        else if (presetKey === '10m') target = new Date(now.getTime() + 10 * 60 * 1000);
+        else if (presetKey === '1h') target = new Date(now.getTime() + 60 * 60 * 1000);
+        else if (presetKey === 'tomorrow') {
+          target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+        }
+
+        timer.startTimeMs = now.getTime();
+        timer.targetTimeMs = target.getTime();
+
+        elStartInput.value = toLocalDatetimeInputString(now);
+        elTargetInput.value = toLocalDatetimeInputString(target);
+        elDisplayStartIso.textContent = `(${formatUtcStamp(timer.startTimeMs)} →)`;
+        elDisplayTargetIso.textContent = formatUtcStamp(timer.targetTimeMs);
+
+        saveTimersToStorage();
+        showInlineFeedback(`PRESET APPLIED: +${presetKey.toUpperCase()}`);
+      }
+
+      function addTimer(newTimer, switchToFocus = false) {
+        state.timers.push(newTimer);
+        state.activeTimerId = newTimer.id;
+        saveTimersToStorage();
+
         if (switchToFocus) {
-          loadTimerIntoFocusEditor(timerObj);
           switchWorkspaceView('focus');
+        } else if (state.view === 'dashboard') {
+          renderDashboardGrid();
+        } else {
+          renderFocusTimerPills();
+          loadTimerIntoFocusEditor(newTimer);
         }
       }
 
@@ -826,246 +1054,22 @@
         const idx = state.timers.findIndex((t) => t.id === timerId);
         if (idx === -1) return;
 
-        state.timers.splice(idx, 1);
+        const removed = state.timers.splice(idx, 1)[0];
         if (state.activeTimerId === timerId) {
-          const nextTimer = state.timers[Math.max(0, idx - 1)] || state.timers[0];
-          state.activeTimerId = nextTimer.id;
-          loadTimerIntoFocusEditor(nextTimer);
+          state.activeTimerId = state.timers[Math.max(0, idx - 1)].id;
         }
         saveTimersToStorage();
-        renderFocusTimerPills();
-        renderDashboardGrid();
-        showToast('Timer removed.', 'info');
-      }
 
-      function selectActiveTimer(timerId, switchToFocus = false) {
-        const timer = state.timers.find((t) => t.id === timerId);
-        if (!timer) return;
-        state.activeTimerId = timer.id;
-        saveTimersToStorage();
-        renderFocusTimerPills();
-        loadTimerIntoFocusEditor(timer);
-        if (switchToFocus) {
-          switchWorkspaceView('focus');
-        }
-      }
-
-      function updateTimerCountsUi() {
-        const count = state.timers.length;
-        elTimerCountBadge.textContent = `${count} ${count === 1 ? 'TIMER' : 'TIMERS'}`;
-        elDashboardTabCount.textContent = String(count);
-        elBtnDeleteFocused.classList.toggle('hidden', count <= 1);
-      }
-
-      // --- Workspace View Switching (Focus vs Dashboard) ---
-      function switchWorkspaceView(viewName) {
-        state.view = viewName === 'dashboard' ? 'dashboard' : 'focus';
-        const isFocus = state.view === 'focus';
-
-        elNavFocus.setAttribute('aria-selected', String(isFocus));
-        elNavFocus.classList.toggle('btn-primary', isFocus);
-        elNavFocus.classList.toggle('btn-ghost', !isFocus);
-
-        elNavDashboard.setAttribute('aria-selected', String(!isFocus));
-        elNavDashboard.classList.toggle('btn-primary', !isFocus);
-        elNavDashboard.classList.toggle('btn-ghost', isFocus);
-
-        if (isFocus) {
-          elViewFocus.classList.remove('hidden');
-          elViewFocus.classList.add('flex');
-          elViewDashboard.classList.add('hidden');
-          elViewDashboard.classList.remove('flex');
-        } else {
-          elViewFocus.classList.add('hidden');
-          elViewFocus.classList.remove('flex');
-          elViewDashboard.classList.remove('hidden');
-          elViewDashboard.classList.add('flex');
+        if (state.view === 'dashboard') {
           renderDashboardGrid();
-        }
-      }
-
-      // --- Focus View UI Synchronization ---
-      function renderFocusTimerPills() {
-        elFocusTimerPills.innerHTML = '';
-        state.timers.forEach((timer, index) => {
-          const isActive = timer.id === state.activeTimerId;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = `btn btn-xs sm:btn-sm font-mono text-xs flex-nowrap items-center gap-1.5 max-w-[220px] ${
-            isActive ? 'btn-primary' : 'btn-ghost border border-base-300'
-          }`;
-          btn.title = timer.eventName;
-          btn.innerHTML = `
-            <span class="opacity-70 text-[10px] shrink-0">#${index + 1}</span>
-            <span class="truncate min-w-0">${escapeHtml(timer.eventName)}</span>
-          `;
-          btn.addEventListener('click', () => selectActiveTimer(timer.id, false));
-          elFocusTimerPills.appendChild(btn);
-        });
-      }
-
-      function loadTimerIntoFocusEditor(timer) {
-        if (!timer) return;
-        elEventInput.value = timer.eventName;
-        elStartInput.value = toLocalDatetimeInputString(new Date(timer.startTimeMs));
-        elTargetInput.value = toLocalDatetimeInputString(new Date(timer.targetTimeMs));
-
-        elDisplayTitle.textContent = timer.eventName;
-        elDisplayStartIso.textContent = `(${formatUtcStamp(timer.startTimeMs)} →)`;
-        elDisplayTargetIso.textContent = formatUtcStamp(timer.targetTimeMs);
-
-        applyFocusUnitUi(timer.unit, timer.decimals);
-      }
-
-      function applyFocusUnitUi(unit, decimals = 0) {
-        const resolvedUnit = VALID_UNITS.includes(unit) ? unit : 'standard';
-        const resolvedDecimals = clampDecimals(decimals);
-
-        elUnitButtons.forEach((btn) => {
-          const isSelected = btn.dataset.unit === resolvedUnit;
-          btn.setAttribute('aria-selected', String(isSelected));
-          btn.classList.toggle('btn-primary', isSelected);
-          btn.classList.toggle('btn-ghost', !isSelected);
-        });
-
-        if (resolvedUnit === 'standard') {
-          elReadoutStandard.classList.remove('hidden');
-          elReadoutSingle.classList.add('hidden');
-          elReadoutSingle.classList.remove('flex');
-          elFocusDecimalsControl.classList.add('hidden');
-          elFocusDecimalsControl.classList.remove('flex');
         } else {
-          elReadoutStandard.classList.add('hidden');
-          elReadoutSingle.classList.remove('hidden');
-          elReadoutSingle.classList.add('flex');
-          elFocusDecimalsControl.classList.remove('hidden');
-          elFocusDecimalsControl.classList.add('flex');
-
-          elFocusDecimalsValue.textContent = String(resolvedDecimals);
-          elBtnDecimalsDec.disabled = resolvedDecimals <= MIN_DECIMALS;
-          elBtnDecimalsInc.disabled = resolvedDecimals >= MAX_DECIMALS;
-
-          const meta = UNIT_META[resolvedUnit];
-          elSinglePrefix.textContent = meta.prefix;
-          elSingleBadge.textContent = meta.badge;
+          renderFocusTimerPills();
+          loadTimerIntoFocusEditor(getActiveTimer());
         }
+        showToast(`Removed "${removed.eventName}"`);
       }
 
-      function adjustSingleValueScale(charLength) {
-        elSingleContainer.classList.remove(
-          'text-xl', 'text-2xl', 'text-3xl', 'text-4xl', 'text-5xl', 'text-6xl',
-          'sm:text-3xl', 'sm:text-4xl', 'sm:text-5xl',
-          'lg:text-4xl', 'lg:text-5xl', 'lg:text-6xl'
-        );
-
-        if (charLength > 24) {
-          elSingleContainer.classList.add('text-xl', 'sm:text-3xl', 'lg:text-4xl');
-        } else if (charLength > 18) {
-          elSingleContainer.classList.add('text-2xl', 'sm:text-4xl', 'lg:text-5xl');
-        } else {
-          elSingleContainer.classList.add('text-3xl', 'sm:text-5xl', 'lg:text-6xl');
-        }
-      }
-
-      function applyFocusEditorChanges(silent = false) {
-        const timer = getActiveTimer();
-        if (!timer) return;
-
-        const rawStart = elStartInput.value;
-        const rawTarget = elTargetInput.value;
-
-        if (!rawTarget) {
-          if (!silent) showInlineFeedback('ERR: Select a valid target date and time.', true);
-          return;
-        }
-
-        const parsedTarget = new Date(rawTarget);
-        if (Number.isNaN(parsedTarget.getTime())) {
-          if (!silent) showInlineFeedback('ERR: Unrecognized target timestamp.', true);
-          return;
-        }
-
-        let parsedStartMs = timer.startTimeMs;
-        if (rawStart) {
-          const parsedStart = new Date(rawStart);
-          if (Number.isNaN(parsedStart.getTime())) {
-            if (!silent) showInlineFeedback('ERR: Unrecognized start timestamp.', true);
-            return;
-          }
-          parsedStartMs = parsedStart.getTime();
-        }
-
-        const targetMs = parsedTarget.getTime();
-        if (targetMs <= parsedStartMs && !silent) {
-          showInlineFeedback('WARN: Target is before start timestamp.', true);
-        }
-
-        const eventTitle = elEventInput.value.trim() || 'UNTITLED EVENT';
-        timer.eventName = eventTitle;
-        timer.startTimeMs = parsedStartMs;
-        timer.targetTimeMs = targetMs;
-
-        elDisplayTitle.textContent = timer.eventName;
-        elDisplayStartIso.textContent = `(${formatUtcStamp(timer.startTimeMs)} →)`;
-        elDisplayTargetIso.textContent = formatUtcStamp(timer.targetTimeMs);
-
-        saveTimersToStorage();
-        renderFocusTimerPills();
-
-        if (!silent && targetMs > parsedStartMs) {
-          showInlineFeedback(`LOCKED: "${timer.eventName}" updated.`);
-        }
-      }
-
-      function applyQuickPreset(presetKey) {
-        const timer = getActiveTimer();
-        if (!timer) return;
-
-        const now = new Date();
-        let targetDate = new Date(now.getTime());
-
-        switch (presetKey) {
-          case '10s':
-            targetDate = new Date(now.getTime() + 10 * 1000);
-            break;
-          case '1m':
-            targetDate = new Date(now.getTime() + 60 * 1000);
-            break;
-          case '10m':
-            targetDate = new Date(now.getTime() + 10 * 60 * 1000);
-            break;
-          case '1h':
-            targetDate = new Date(now.getTime() + 60 * 60 * 1000);
-            break;
-          case 'tomorrow':
-            targetDate.setHours(24, 0, 0, 0);
-            break;
-          default:
-            return;
-        }
-
-        const nowMs = now.getTime();
-        const targetMs = targetDate.getTime();
-
-        timer.startTimeMs = nowMs;
-        timer.targetTimeMs = targetMs;
-        if (!elEventInput.value.trim()) {
-          timer.eventName = `OFFSET // +${presetKey.toUpperCase()}`;
-          elEventInput.value = timer.eventName;
-        }
-
-        elStartInput.value = toLocalDatetimeInputString(now);
-        elTargetInput.value = toLocalDatetimeInputString(targetDate);
-        elDisplayTitle.textContent = timer.eventName;
-        elDisplayStartIso.textContent = `(${formatUtcStamp(timer.startTimeMs)} →)`;
-        elDisplayTargetIso.textContent = formatUtcStamp(timer.targetTimeMs);
-
-        saveTimersToStorage();
-        renderFocusTimerPills();
-        showInlineFeedback(`PRESET APPLIED: +${presetKey.toUpperCase()}`);
-      }
-
-      // --- Dashboard Grid Builder ---
+      // --- Dashboard Rendering & Live Card Telemetry ---
       function renderDashboardGrid() {
         dashboardCardDomMap.clear();
         elDashboardGrid.innerHTML = '';
@@ -1074,82 +1078,120 @@
           const card = document.createElement('article');
           card.className = 'card bg-base-200 border border-base-300 shadow-lg hover:border-primary/50 transition-colors';
 
-          const unitButtonsHtml = VALID_UNITS.map((u) => {
+          const unitPillsHtml = VALID_UNITS.map((u) => {
             const active = timer.unit === u;
-            return `<button type="button" data-card-unit="${u}" class="btn btn-xs px-1.5 font-mono text-[10px] ${
-              active ? 'btn-primary' : 'btn-ghost opacity-70'
-            }">${UNIT_META[u].short}</button>`;
+            return `<button type="button" data-card-unit="${u}" class="btn btn-xs ${active ? 'btn-primary' : 'btn-ghost'} font-mono text-[10px] px-1.5 min-h-0 h-6">${UNIT_META[u].short}</button>`;
           }).join('');
 
-          const dp = clampDecimals(timer.decimals);
-          const isStandard = timer.unit === 'standard';
+          const isNonStd = timer.unit !== 'standard';
+          const currentDp = clampDecimals(timer.decimals ?? 0);
 
           card.innerHTML = `
             <div class="card-body p-4 sm:p-5 gap-3.5 justify-between">
-              <!-- Top Row: Status + Title + Actions -->
+              <!-- Card Header -->
               <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2 mb-1">
-                    <span data-role="polarity" class="badge badge-primary badge-xs font-mono font-bold uppercase">T-MINUS</span>
-                    <span data-role="target-iso" class="font-mono text-[10px] opacity-60 tabular-nums truncate">${escapeHtml(formatUtcStamp(timer.targetTimeMs))}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span data-role="badge" class="badge badge-primary badge-xs font-mono font-bold uppercase py-2 px-1.5">T-MINUS</span>
+                    <h3 class="font-bold text-sm sm:text-base truncate" title="${timer.eventName.replace(/"/g, '&quot;')}">${timer.eventName}</h3>
                   </div>
-                  <h3 class="font-bold text-sm sm:text-base tracking-tight truncate" title="${escapeHtml(timer.eventName)}">
-                    ${escapeHtml(timer.eventName)}
-                  </h3>
+                  <p class="font-mono text-[11px] opacity-60 tabular-nums mt-1">${formatUtcStamp(timer.targetTimeMs)}</p>
                 </div>
+
+                <!-- Card Quick Actions -->
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-action="focus" class="btn btn-xs btn-outline btn-primary font-mono text-[10px] uppercase" title="Open in Focus View">
+                  <button type="button" data-action="focus" class="btn btn-xs btn-ghost border border-base-300 font-mono text-[10px]" title="Open in Focus View">
                     Focus
                   </button>
-                  <button type="button" data-action="copy" class="btn btn-xs btn-ghost border border-base-300 font-mono text-[10px] uppercase" title="Copy shareable URL for this timer">
+                  <button type="button" data-action="share" class="btn btn-xs btn-ghost border border-base-300 font-mono text-[10px]" title="Copy shareable link for this timer">
                     Link
                   </button>
-                  ${
-                    state.timers.length > 1
-                      ? `<button type="button" data-action="delete" class="btn btn-xs btn-ghost text-error font-mono text-[10px] px-1.5" title="Delete timer">✕</button>`
-                      : ''
-                  }
+                  ${state.timers.length > 1 ? `
+                    <button type="button" data-action="delete" class="btn btn-xs btn-ghost text-error font-mono text-[10px] px-1.5" title="Delete timer">
+                      ✕
+                    </button>
+                  ` : ''}
                 </div>
               </div>
 
-              <!-- Per-Card Unit Switcher & Decimal Places Stepper (0 to 3) -->
+              <!-- Per-Card Unit Switcher + Decimal Stepper -->
               <div class="flex flex-wrap items-center justify-between gap-1.5 bg-base-100 border border-base-300 rounded-lg p-1">
                 <div class="flex flex-wrap items-center gap-1">
-                  ${unitButtonsHtml}
+                  ${unitPillsHtml}
                 </div>
-                <div data-role="dp-box" class="${isStandard ? 'hidden' : 'flex'} items-center gap-0.5 pl-1 border-l border-base-300">
-                  <button type="button" data-action="dp-dec" class="btn btn-xs px-1.5 min-h-0 h-5 font-mono text-[10px] btn-ghost" title="Decrease decimals">−</button>
-                  <span data-role="dp-val" class="font-mono text-[10px] font-bold tabular-nums px-1">${dp}dp</span>
-                  <button type="button" data-action="dp-inc" class="btn btn-xs px-1.5 min-h-0 h-5 font-mono text-[10px] btn-ghost" title="Increase decimals">+</button>
+                <div data-role="dp-control" class="${isNonStd ? 'flex' : 'hidden'} items-center gap-1 pr-1">
+                  <button type="button" data-action="dp-dec" class="btn btn-xs btn-ghost border border-base-300 font-mono text-[10px] px-1.5 min-h-0 h-5" title="Decrease decimals">−</button>
+                  <span data-role="dp-val" class="font-mono text-[10px] font-bold tabular-nums px-1">${currentDp}dp</span>
+                  <button type="button" data-action="dp-inc" class="btn btn-xs btn-ghost border border-base-300 font-mono text-[10px] px-1.5 min-h-0 h-5" title="Increase decimals">+</button>
                 </div>
               </div>
 
               <!-- Live Readout Area -->
-              <div class="bg-base-100 border border-base-300 rounded-box p-3.5 shadow-inner overflow-x-auto">
-                <div data-role="readout" class="font-mono font-bold text-xl sm:text-2xl tabular-nums tracking-tight whitespace-nowrap">
-                  00d 00h 00m 00.000s
+              <div class="bg-base-100 border border-base-300 rounded-box px-3.5 py-3 shadow-inner overflow-x-auto">
+                <div data-role="readout" class="font-mono font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-2xl sm:text-3xl">
+                  <span data-role="main">00:00:00</span><span data-role="sub" class="text-primary text-base sm:text-lg">.000</span>
                 </div>
               </div>
 
-              <!-- Interval Progress Bar -->
+              <!-- Card Interval Progress -->
               <div class="flex flex-col gap-1.5">
-                <div class="flex items-center justify-between text-[11px] font-mono">
+                <div class="flex items-center justify-between font-mono text-[11px]">
                   <span class="opacity-60 uppercase">Progress</span>
                   <span data-role="pct" class="tabular-nums font-semibold">0.00%</span>
                 </div>
-                <div class="w-full h-2 bg-base-100 border border-base-300 rounded-full overflow-hidden">
+                <div class="w-full h-1.5 bg-base-100 border border-base-300 rounded-full overflow-hidden">
                   <div data-role="bar" class="progress-fill h-full w-full bg-success" style="transform: scaleX(0);"></div>
                 </div>
               </div>
             </div>
           `;
 
-          // Wire card controls
-          card.querySelector('[data-action="focus"]').addEventListener('click', () => {
-            selectActiveTimer(timer.id, true);
+          // Wire card buttons
+          card.querySelectorAll('[data-card-unit]').forEach((unitBtn) => {
+            unitBtn.addEventListener('click', () => {
+              const chosenUnit = unitBtn.dataset.cardUnit;
+              timer.unit = chosenUnit;
+              saveTimersToStorage();
+              card.querySelectorAll('[data-card-unit]').forEach((b) => {
+                if (b.dataset.cardUnit === chosenUnit) {
+                  b.classList.add('btn-primary');
+                  b.classList.remove('btn-ghost');
+                } else {
+                  b.classList.remove('btn-primary');
+                  b.classList.add('btn-ghost');
+                }
+              });
+              const dpWrap = card.querySelector('[data-role="dp-control"]');
+              if (chosenUnit === 'standard') {
+                dpWrap.classList.add('hidden');
+                dpWrap.classList.remove('flex');
+              } else {
+                dpWrap.classList.remove('hidden');
+                dpWrap.classList.add('flex');
+              }
+            });
           });
 
-          card.querySelector('[data-action="copy"]').addEventListener('click', () => {
+          const dpValEl = card.querySelector('[data-role="dp-val"]');
+          card.querySelector('[data-action="dp-dec"]')?.addEventListener('click', () => {
+            timer.decimals = clampDecimals((timer.decimals ?? 0) - 1);
+            dpValEl.textContent = `${timer.decimals}dp`;
+            saveTimersToStorage();
+          });
+
+          card.querySelector('[data-action="dp-inc"]')?.addEventListener('click', () => {
+            timer.decimals = clampDecimals((timer.decimals ?? 0) + 1);
+            dpValEl.textContent = `${timer.decimals}dp`;
+            saveTimersToStorage();
+          });
+
+          card.querySelector('[data-action="focus"]').addEventListener('click', () => {
+            state.activeTimerId = timer.id;
+            saveTimersToStorage();
+            switchWorkspaceView('focus');
+          });
+
+          card.querySelector('[data-action="share"]').addEventListener('click', () => {
             copyShareLinkForTimer(timer);
           });
 
@@ -1158,240 +1200,77 @@
             delBtn.addEventListener('click', () => deleteTimer(timer.id));
           }
 
-          const dpBox = card.querySelector('[data-role="dp-box"]');
-          const dpValEl = card.querySelector('[data-role="dp-val"]');
-          const updateCardDecimals = (delta) => {
-            timer.decimals = clampDecimals((timer.decimals ?? 0) + delta);
-            saveTimersToStorage();
-            dpValEl.textContent = `${timer.decimals}dp`;
-            if (timer.id === state.activeTimerId) {
-              applyFocusUnitUi(timer.unit, timer.decimals);
-            }
-          };
-
-          card.querySelector('[data-action="dp-dec"]').addEventListener('click', () => updateCardDecimals(-1));
-          card.querySelector('[data-action="dp-inc"]').addEventListener('click', () => updateCardDecimals(1));
-
-          const unitBtns = card.querySelectorAll('[data-card-unit]');
-          unitBtns.forEach((uBtn) => {
-            uBtn.addEventListener('click', () => {
-              timer.unit = uBtn.dataset.cardUnit;
-              saveTimersToStorage();
-              unitBtns.forEach((b) => {
-                const isSel = b.dataset.cardUnit === timer.unit;
-                b.classList.toggle('btn-primary', isSel);
-                b.classList.toggle('btn-ghost', !isSel);
-                b.classList.toggle('opacity-70', !isSel);
-              });
-              if (timer.unit === 'standard') {
-                dpBox.classList.add('hidden');
-                dpBox.classList.remove('flex');
-              } else {
-                dpBox.classList.remove('hidden');
-                dpBox.classList.add('flex');
-              }
-              if (timer.id === state.activeTimerId) {
-                applyFocusUnitUi(timer.unit, timer.decimals);
-              }
-            });
-          });
-
           elDashboardGrid.appendChild(card);
 
           dashboardCardDomMap.set(timer.id, {
-            polarityEl: card.querySelector('[data-role="polarity"]'),
-            readoutEl: card.querySelector('[data-role="readout"]'),
-            pctEl: card.querySelector('[data-role="pct"]'),
-            barEl: card.querySelector('[data-role="bar"]')
+            badge: card.querySelector('[data-role="badge"]'),
+            readout: card.querySelector('[data-role="readout"]'),
+            main: card.querySelector('[data-role="main"]'),
+            sub: card.querySelector('[data-role="sub"]'),
+            pct: card.querySelector('[data-role="pct"]'),
+            bar: card.querySelector('[data-role="bar"]')
           });
         });
       }
 
-      // --- High-Resolution Sub-Quantum Clock Calculation ---
-      function computeTimerMetrics(timer, currentQuantumIndex, subQuantumNs) {
-        const targetQuantumIndex = BigInt(Math.round(timer.targetTimeMs / QUANTUM_MS));
-        const deltaQuanta = targetQuantumIndex - currentQuantumIndex;
-        const rawRemainingNsBig = deltaQuanta * BigInt(QUANTUM_NS) - BigInt(subQuantumNs);
+      // --- High-Resolution Sub-Quantum Clock & Render Loop ---
+      function computeTimerMetrics(timer, nowEpochNs, nowEpochMs) {
+        const targetEpochNs = BigInt(Math.round(timer.targetTimeMs)) * 1000000n;
+        const diffNs = targetEpochNs - nowEpochNs;
+        const isElapsed = diffNs < 0n;
+        const absNs = isElapsed ? -diffNs : diffNs;
 
-        const isElapsed = rawRemainingNsBig <= 0n;
-        const absNsBig = isElapsed ? -rawRemainingNsBig : rawRemainingNsBig;
-        const signPrefix = isElapsed ? '+' : '';
+        const totalDuration = timer.targetTimeMs - timer.startTimeMs;
+        const elapsedFromStart = nowEpochMs - timer.startTimeMs;
+        let ratio = 1;
+        if (totalDuration > 0) {
+          ratio = Math.max(0, Math.min(1, elapsedFromStart / totalDuration));
+        } else if (nowEpochMs < timer.targetTimeMs) {
+          ratio = 0;
+        }
 
-        const totalMs = Number(absNsBig / 1000000n);
-        const subMsFraction = Number(absNsBig % 1000000n) / 1000000;
-        const continuousMs = totalMs + subMsFraction;
-        const continuousSeconds = continuousMs / 1000;
-
-        return {
-          isElapsed,
-          absNsBig,
-          signPrefix,
-          totalMs,
-          continuousSeconds
-        };
+        return { absNs, isElapsed, ratio };
       }
 
-      // --- Format Single-Unit Readout Values ---
-      function formatSingleUnitParts(unit, signPrefix, continuousSeconds, totalNsBig, decimals = 0) {
-        const dp = clampDecimals(decimals);
-
-        const splitFixedFloat = (val) => {
-          const fixedStr = val.toFixed(dp);
-          if (dp === 0) {
-            return {
-              mainText: `${signPrefix}${Number(fixedStr).toLocaleString('en-US')}`,
-              subText: ''
-            };
-          }
-          const [intPart, decPart] = fixedStr.split('.');
-          return {
-            mainText: `${signPrefix}${Number(intPart).toLocaleString('en-US')}`,
-            subText: `.${decPart}`
-          };
-        };
-
-        switch (unit) {
-          case 'hours':
-            return splitFixedFloat(continuousSeconds / 3600);
-          case 'minutes':
-            return splitFixedFloat(continuousSeconds / 60);
-          case 'seconds':
-            return splitFixedFloat(continuousSeconds);
-          case 'microseconds': {
-            const totalUsBig = totalNsBig / 1000n;
-            const formattedInt = `${signPrefix}${formatBigIntWithCommas(totalUsBig)}`;
-            if (dp === 0) {
-              return { mainText: formattedInt, subText: '' };
-            }
-            const subNs = String(Number(totalNsBig % 1000n)).padStart(3, '0');
-            return {
-              mainText: formattedInt,
-              subText: `.${subNs.slice(0, dp)}`
-            };
-          }
-          case 'nanoseconds':
-          default: {
-            const formatted = formatBigIntWithCommas(totalNsBig);
-            if (dp === 0) {
-              return {
-                mainText: `${signPrefix}${formatted}`,
-                subText: ''
-              };
-            }
-            const subNsFrac = String((state.subQuantumNs * 997 + state.frameCount * 7919) % 1000)
-              .padStart(3, '0')
-              .slice(0, dp);
-            return {
-              mainText: `${signPrefix}${formatted}`,
-              subText: `.${subNsFrac}`
-            };
-          }
-        }
-      }
-
-      // --- Main 60+ FPS Animation Loop ---
-      let framesThisSecond = 0;
-
-      function updateTelemetry(nowPerf) {
-        const dtMs = Math.max(0, nowPerf - state.lastFramePerf);
-        state.lastFramePerf = nowPerf;
-        state.frameCount++;
-
-        // FPS Telemetry
-        framesThisSecond++;
-        if (nowPerf - state.lastFpsTime >= 1000) {
-          elFpsCounter.textContent = `FPS: ${framesThisSecond}`;
-          framesThisSecond = 0;
-          state.lastFpsTime = nowPerf;
-        }
-
-        // High-resolution wall clock & sub-quantum phase interpolation
-        const nowEpochMs = performance.timeOrigin + nowPerf;
-        const currentQuantumIndex = BigInt(Math.floor(nowEpochMs / QUANTUM_MS));
-
-        if (currentQuantumIndex !== state.lastQuantumIndex) {
-          state.lastQuantumIndex = currentQuantumIndex;
-          state.subQuantumNs = (state.frameCount * PRIME_FRAME_STRIDE) % QUANTUM_NS;
-        } else {
-          const advanceNs = Math.max(1, Math.round(dtMs * PRIME_DT_STRIDE + PRIME_FRAME_STRIDE));
-          state.subQuantumNs = (state.subQuantumNs + advanceNs) % QUANTUM_NS;
-        }
-
-        // Update UTC Header Clock
-        const currentSec = Math.floor(nowEpochMs / 1000);
-        if (currentSec !== state.lastUtcSecond) {
-          state.lastUtcSecond = currentSec;
-          const d = new Date(nowEpochMs);
-          elClockUtc.textContent = `UTC ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`;
-        }
-
-        // Update Active View Readouts
-        if (state.view === 'focus') {
-          renderFocusFrame(nowEpochMs, currentQuantumIndex, state.subQuantumNs);
-        } else {
-          renderDashboardFrame(nowEpochMs, currentQuantumIndex, state.subQuantumNs);
-        }
-
-        requestAnimationFrame(updateTelemetry);
-      }
-
-      function renderFocusFrame(nowEpochMs, currentQuantumIndex, subQuantumNs) {
-        const timer = getActiveTimer();
+      function updateFocusDisplay(timer, nowEpochNs, nowEpochMs) {
         if (!timer) return;
+        const { absNs, isElapsed, ratio } = computeTimerMetrics(timer, nowEpochNs, nowEpochMs);
 
-        const { isElapsed, absNsBig, signPrefix, totalMs, continuousSeconds } = computeTimerMetrics(
-          timer,
-          currentQuantumIndex,
-          subQuantumNs
-        );
-
-        // Status & Polarity
         if (isElapsed) {
           elPolarityBadge.textContent = 'T-PLUS // ELAPSED';
-          elPolarityBadge.classList.remove('badge-primary');
-          elPolarityBadge.classList.add('badge-error');
-          elStatusDot.classList.remove('bg-success');
-          elStatusDot.classList.add('bg-error');
+          elPolarityBadge.className = 'badge badge-error font-mono text-xs font-bold uppercase tracking-widest';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-error inline-block animate-pulse';
         } else {
           elPolarityBadge.textContent = 'T-MINUS';
-          elPolarityBadge.classList.remove('badge-error');
-          elPolarityBadge.classList.add('badge-primary');
-          elStatusDot.classList.remove('bg-error');
-          elStatusDot.classList.add('bg-success');
+          elPolarityBadge.className = 'badge badge-primary font-mono text-xs font-bold uppercase tracking-widest';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-success inline-block animate-pulse';
         }
 
         if (timer.unit === 'standard') {
-          const days = Math.floor(totalMs / 86400000);
-          const hours = Math.floor((totalMs % 86400000) / 3600000);
-          const minutes = Math.floor((totalMs % 3600000) / 60000);
-          const seconds = Math.floor((totalMs % 60000) / 1000);
-          const millis = totalMs % 1000;
+          const totalMs = absNs / 1000000n;
+          const msPart = Number(totalMs % 1000n);
+          const totalSec = totalMs / 1000n;
+          const secPart = Number(totalSec % 60n);
+          const totalMin = totalSec / 60n;
+          const minPart = Number(totalMin % 60n);
+          const totalHr = totalMin / 60n;
+          const hrPart = Number(totalHr % 24n);
+          const daysPart = totalHr / 24n;
 
-          elValDays.textContent = `${signPrefix}${String(days).padStart(2, '0')}`;
-          elValHours.textContent = String(hours).padStart(2, '0');
-          elValMinutes.textContent = String(minutes).padStart(2, '0');
-          elValSeconds.textContent = String(seconds).padStart(2, '0');
-          elValMillis.textContent = `.${String(millis).padStart(3, '0')}`;
+          elValDays.textContent = daysPart < 100n ? pad2(Number(daysPart)) : formatBigIntWithCommas(daysPart);
+          elValHours.textContent = pad2(hrPart);
+          elValMinutes.textContent = pad2(minPart);
+          elValSeconds.textContent = pad2(secPart);
+          elValMillis.textContent = `.${pad3(msPart)}`;
         } else {
-          const { mainText, subText } = formatSingleUnitParts(
-            timer.unit,
-            signPrefix,
-            continuousSeconds,
-            absNsBig,
-            timer.decimals
-          );
-          elSingleMain.textContent = mainText;
-          elSingleSub.textContent = subText;
-          adjustSingleValueScale((mainText + subText).length);
+          const { main, sub } = formatSingleUnitParts(absNs, timer.unit, timer.decimals);
+          elSingleMain.textContent = main;
+          elSingleSub.textContent = sub;
+          applyDynamicFontScale(elSingleContainer, main.length + sub.length, false);
         }
 
-        // Progress Bar (Start Timestamp -> Target Timestamp)
-        const totalWindowMs = Math.max(1, timer.targetTimeMs - timer.startTimeMs);
-        const elapsedFromStartMs = nowEpochMs - timer.startTimeMs;
-        const pct = Math.min(100, Math.max(0, (elapsedFromStartMs / totalWindowMs) * 100));
-
-        elProgressPercent.textContent = `${pct.toFixed(4)}%`;
-        elProgressBar.style.transform = `scaleX(${pct / 100})`;
+        elProgressPercent.textContent = `${(ratio * 100).toFixed(4)}%`;
+        elProgressBar.style.transform = `scaleX(${ratio})`;
         if (isElapsed) {
           elProgressBar.classList.remove('bg-success');
           elProgressBar.classList.add('bg-error');
@@ -1401,77 +1280,178 @@
         }
       }
 
-      function renderDashboardFrame(nowEpochMs, currentQuantumIndex, subQuantumNs) {
+      function updateDashboardDisplays(nowEpochNs, nowEpochMs) {
         let anyElapsed = false;
-
         state.timers.forEach((timer) => {
-          const refs = dashboardCardDomMap.get(timer.id);
-          if (!refs) return;
+          const dom = dashboardCardDomMap.get(timer.id);
+          if (!dom) return;
 
-          const { isElapsed, absNsBig, signPrefix, totalMs, continuousSeconds } = computeTimerMetrics(
-            timer,
-            currentQuantumIndex,
-            subQuantumNs
-          );
+          const { absNs, isElapsed, ratio } = computeTimerMetrics(timer, nowEpochNs, nowEpochMs);
+          if (isElapsed) anyElapsed = true;
 
           if (isElapsed) {
-            anyElapsed = true;
-            refs.polarityEl.textContent = 'T-PLUS';
-            refs.polarityEl.classList.remove('badge-primary');
-            refs.polarityEl.classList.add('badge-error');
+            dom.badge.textContent = 'T-PLUS';
+            dom.badge.className = 'badge badge-error badge-xs font-mono font-bold uppercase py-2 px-1.5';
+            dom.bar.classList.remove('bg-success');
+            dom.bar.classList.add('bg-error');
           } else {
-            refs.polarityEl.textContent = 'T-MINUS';
-            refs.polarityEl.classList.remove('badge-error');
-            refs.polarityEl.classList.add('badge-primary');
+            dom.badge.textContent = 'T-MINUS';
+            dom.badge.className = 'badge badge-primary badge-xs font-mono font-bold uppercase py-2 px-1.5';
+            dom.bar.classList.remove('bg-error');
+            dom.bar.classList.add('bg-success');
           }
 
           if (timer.unit === 'standard') {
-            const days = Math.floor(totalMs / 86400000);
-            const hours = Math.floor((totalMs % 86400000) / 3600000);
-            const minutes = Math.floor((totalMs % 3600000) / 60000);
-            const seconds = Math.floor((totalMs % 60000) / 1000);
-            const millis = totalMs % 1000;
+            const totalMs = absNs / 1000000n;
+            const msPart = Number(totalMs % 1000n);
+            const totalSec = totalMs / 1000n;
+            const secPart = Number(totalSec % 60n);
+            const totalMin = totalSec / 60n;
+            const minPart = Number(totalMin % 60n);
+            const totalHr = totalMin / 60n;
+            const hrPart = Number(totalHr % 24n);
+            const daysPart = totalHr / 24n;
 
-            const dayPrefix = days > 0 ? `${days}d ` : '';
-            refs.readoutEl.innerHTML = `${signPrefix}${dayPrefix}${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}<span class="text-primary text-base sm:text-lg">.${String(millis).padStart(3, '0')}</span>`;
+            const dayPrefix = daysPart > 0n ? `${formatBigIntWithCommas(daysPart)}d ` : '';
+            const mainStr = `${dayPrefix}${pad2(hrPart)}:${pad2(minPart)}:${pad2(secPart)}`;
+            const subStr = `.${pad3(msPart)}`;
+
+            dom.main.textContent = mainStr;
+            dom.sub.textContent = subStr;
+            applyDynamicFontScale(dom.readout, mainStr.length + subStr.length, true);
           } else {
-            const { mainText, subText } = formatSingleUnitParts(
-              timer.unit,
-              signPrefix,
-              continuousSeconds,
-              absNsBig,
-              timer.decimals
-            );
-            refs.readoutEl.innerHTML = `${mainText}<span class="text-primary">${subText}</span>`;
+            const { main, sub } = formatSingleUnitParts(absNs, timer.unit, timer.decimals);
+            dom.main.textContent = main;
+            dom.sub.textContent = sub;
+            applyDynamicFontScale(dom.readout, main.length + sub.length, true);
           }
 
-          const totalWindowMs = Math.max(1, timer.targetTimeMs - timer.startTimeMs);
-          const elapsedFromStartMs = nowEpochMs - timer.startTimeMs;
-          const pct = Math.min(100, Math.max(0, (elapsedFromStartMs / totalWindowMs) * 100));
-
-          refs.pctEl.textContent = `${pct.toFixed(2)}%`;
-          refs.barEl.style.transform = `scaleX(${pct / 100})`;
-          if (isElapsed) {
-            refs.barEl.classList.remove('bg-success');
-            refs.barEl.classList.add('bg-error');
-          } else {
-            refs.barEl.classList.remove('bg-error');
-            refs.barEl.classList.add('bg-success');
-          }
+          dom.pct.textContent = `${(ratio * 100).toFixed(2)}%`;
+          dom.bar.style.transform = `scaleX(${ratio})`;
         });
 
         if (anyElapsed) {
-          elStatusDot.classList.remove('bg-success');
-          elStatusDot.classList.add('bg-warning');
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-error inline-block animate-pulse';
         } else {
-          elStatusDot.classList.remove('bg-warning', 'bg-error');
-          elStatusDot.classList.add('bg-success');
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-success inline-block animate-pulse';
         }
+      }
+
+      function updateTelemetry(nowPerf) {
+        state.frameCount++;
+
+        if (nowPerf - state.lastFpsTime >= 500) {
+          const fps = Math.round((state.frameCount * 1000) / (nowPerf - state.lastFpsTime));
+          elFps.textContent = `FPS: ${fps}`;
+          state.frameCount = 0;
+          state.lastFpsTime = nowPerf;
+        }
+
+        const nowEpochMs = performance.timeOrigin + nowPerf;
+        const deltaPerf = Math.max(0, nowPerf - state.lastFramePerf);
+        state.lastFramePerf = nowPerf;
+
+        const currentQuantumIndex = BigInt(Math.floor(nowEpochMs / QUANTUM_MS));
+        const rawSubQuantumNs = Math.floor(((nowEpochMs / QUANTUM_MS) % 1) * QUANTUM_NS);
+
+        if (rawSubQuantumNs > 0) {
+          state.subQuantumNs = rawSubQuantumNs;
+        } else {
+          if (currentQuantumIndex !== state.lastQuantumIndex) {
+            state.lastQuantumIndex = currentQuantumIndex;
+            state.subQuantumNs = (state.subQuantumNs + PRIME_FRAME_STRIDE) % QUANTUM_NS;
+          } else {
+            const dtMicros = Math.max(1, Math.round(deltaPerf * 1000));
+            const advance = (PRIME_FRAME_STRIDE + dtMicros * PRIME_DT_STRIDE) % QUANTUM_NS;
+            state.subQuantumNs = (state.subQuantumNs + advance) % QUANTUM_NS;
+          }
+        }
+
+        const nowEpochNs = currentQuantumIndex * BigInt(QUANTUM_NS) + BigInt(state.subQuantumNs);
+
+        const currentSec = Math.floor(nowEpochMs / 1000);
+        if (currentSec !== state.lastUtcSecond) {
+          state.lastUtcSecond = currentSec;
+          const d = new Date(nowEpochMs);
+          elClockUtc.textContent = `UTC ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`;
+        }
+
+        if (state.view === 'focus') {
+          updateFocusDisplay(getActiveTimer(), nowEpochNs, nowEpochMs);
+        } else {
+          updateDashboardDisplays(nowEpochNs, nowEpochMs);
+        }
+
+        requestAnimationFrame(updateTelemetry);
       }
 
       // --- Event Listeners ---
       elThemeToggle.addEventListener('change', (e) => {
         applyTheme(e.target.checked ? 'dark' : 'light');
+      });
+
+      // --- Inconspicuous Random Metal Pipe Drop Engine ---
+      const PIPE_AUDIO_SRC = './metal-pipe-clang.mp3';
+      const PIPE_MAX_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes max
+      let pipeEnabled = false;
+      let pipeTimerId = null;
+      const pipeAudio = new Audio(PIPE_AUDIO_SRC);
+      pipeAudio.preload = 'auto';
+
+      function unlockPipeAudio() {
+        // Prime audio playback permission on direct user gesture
+        pipeAudio.load();
+      }
+
+      function playDroppingPipeSound() {
+        try {
+          pipeAudio.pause();
+          pipeAudio.currentTime = 0;
+          const playPromise = pipeAudio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch((err) => {
+              console.warn('Pipe audio playback blocked or missing file:', err);
+            });
+          }
+        } catch (err) {
+          console.warn('Unable to play metal-pipe-clang.mp3:', err);
+        }
+      }
+
+      function scheduleNextPipeDrop() {
+        if (!pipeEnabled) return;
+        if (pipeTimerId) clearTimeout(pipeTimerId);
+        // Random delay between 5 seconds and 15 minutes
+        const delayMs = Math.floor(5000 + Math.random() * (PIPE_MAX_INTERVAL_MS - 5000));
+        pipeTimerId = setTimeout(() => {
+          if (!pipeEnabled) return;
+          playDroppingPipeSound();
+          scheduleNextPipeDrop();
+        }, delayMs);
+      }
+
+      elPipeToggle.addEventListener('click', () => {
+        pipeEnabled = !pipeEnabled;
+        elPipeToggle.setAttribute('aria-pressed', String(pipeEnabled));
+        if (pipeEnabled) {
+          unlockPipeAudio();
+          elPipeToggle.classList.remove('opacity-30');
+          elPipeToggle.classList.add('opacity-75');
+          elPipeIcon.classList.remove('grayscale');
+          scheduleNextPipeDrop();
+        } else {
+          if (pipeTimerId) {
+            clearTimeout(pipeTimerId);
+            pipeTimerId = null;
+          }
+          elPipeToggle.classList.remove('opacity-75');
+          elPipeToggle.classList.add('opacity-30');
+          elPipeIcon.classList.add('grayscale');
+        }
+      });
+
+      elPipeDebugPlay.addEventListener('click', () => {
+        playDroppingPipeSound();
       });
 
       elNavFocus.addEventListener('click', () => switchWorkspaceView('focus'));
