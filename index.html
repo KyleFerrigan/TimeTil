@@ -4,797 +4,716 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TimeTil</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='6.5' rx='3.25' fill='%237c3aed'/%3E%3Crect x='10' y='53.5' width='44' height='6.5' rx='3.25' fill='%237c3aed'/%3E%3Cpath d='M 15 10.5 L 49 10.5 L 35.5 32 L 49 53.5 L 15 53.5 L 28.5 32 Z' fill='%237c3aed' fill-opacity='0.14' stroke='%237c3aed' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpolygon points='22,16 42,16 32,27.5' fill='%2394a3b8'/%3E%3Cline x1='32' y1='28' x2='32' y2='44' stroke='%2310b981' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpolygon points='20,50 44,50 32,39' fill='%238b5cf6'/%3E%3C/svg%3E" />
+
+  <!-- Embedded Transparent Hourglass Favicon (Light & Dark Mode Visible) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='4' width='48' height='7' rx='3.5' fill='%237c3aed'/%3E%3Crect x='8' y='53' width='48' height='7' rx='3.5' fill='%237c3aed'/%3E%3Cpath d='M14 11 H50 L36 32 L50 53 H14 L28 32 Z' fill='rgba(148,163,184,0.16)' stroke='%238b5cf6' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpolygon points='21,16 43,16 32,28' fill='%2394a3b8'/%3E%3Cline x1='32' y1='28' x2='32' y2='43' stroke='%2310b981' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpolygon points='19,49 45,49 32,38' fill='%237c3aed'/%3E%3C/svg%3E"
+  />
+
+  <!-- Google Fonts: Inter & JetBrains Mono for strict tabular-nums stability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
 
   <!-- DaisyUI v4 & Tailwind CSS CDN -->
   <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.23/dist/full.min.css" rel="stylesheet" type="text/css" />
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: JetBrains Mono & Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
-          }
-        }
-      }
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
     };
   </script>
 
   <style>
-    .tabular-nums {
+    /* Enforce strict tabular numerals so rapidly ticking digits never jitter */
+    .tabular-readout {
       font-variant-numeric: tabular-nums;
       font-feature-settings: "tnum" 1, "zero" 1;
     }
 
-    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-      cursor: pointer;
-      opacity: 0.75;
+    /* Subtle animated pulse for active telemetry indicator */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.35); opacity: 0; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+    .status-pulse {
+      position: relative;
+    }
+    .status-pulse::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 9999px;
+      background-color: currentColor;
+      animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
     }
 
-    [data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-      filter: invert(1);
+    /* Custom scrollbar for multi-timer tab strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
 
-    .progress-fill {
-      transform-origin: left center;
-      will-change: transform;
-    }
-
-    .drag-handle {
-      cursor: grab;
-      touch-action: none;
-    }
-
-    .drag-handle:active {
-      cursor: grabbing;
-    }
-
-    .card-dragging {
+    /* Drag-and-drop visual feedback on Dashboard cards */
+    .dash-card-dragging {
       opacity: 0.45;
       transform: scale(0.985);
     }
-
-    .card-drop-target {
+    .dash-card-drop-target {
       outline: 2px dashed oklch(var(--p));
       outline-offset: 2px;
     }
   </style>
 </head>
-<body class="bg-base-100 text-base-content font-sans min-h-screen flex flex-col justify-between selection:bg-primary selection:text-primary-content transition-colors duration-200">
+<body class="min-h-screen bg-base-100 text-base-content flex flex-col justify-between selection:bg-primary selection:text-primary-content transition-colors duration-200">
 
-  <!-- Top Telemetry & Workspace Header -->
-  <header class="navbar bg-base-200/80 backdrop-blur-md border-b border-base-300 px-4 sm:px-8 sticky top-0 z-30 min-h-14 gap-2">
-    <div class="navbar-start gap-2.5">
-      <span id="status-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-success animate-pulse shrink-0"></span>
-      <span class="font-mono font-bold tracking-widest text-xs sm:text-sm uppercase truncate">
-        TIME<span class="text-primary">//</span>TIL
-      </span>
-      <span id="timer-count-badge" class="badge badge-sm badge-outline font-mono text-[10px] hidden sm:inline-flex">1 TIMER</span>
-    </div>
+  <!-- Top Navigation & Workspace Controls -->
+  <header class="w-full border-b border-base-content/10 bg-base-200/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-2">
+      <!-- Brand / Telemetry Indicator -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-primary status-pulse"></span>
+        <span class="font-mono text-xs sm:text-sm font-bold tracking-widest uppercase">
+          TIME<span class="text-primary">//</span>TIL
+        </span>
+      </div>
 
-    <!-- Workspace View Switcher (Focus vs Multi-Timer Dashboard) -->
-    <div class="navbar-center">
-      <div class="join bg-base-100 p-0.5 rounded-lg border border-base-300">
+      <!-- Center Workspace Mode Switcher -->
+      <div class="flex items-center bg-base-300 p-1 rounded-xl border border-base-content/10">
         <button
-          id="nav-focus"
+          id="nav-view-focus"
           type="button"
-          class="join-item btn btn-xs sm:btn-sm btn-primary font-mono text-[11px] uppercase tracking-wider"
+          class="btn btn-xs sm:btn-sm btn-primary font-mono text-xs rounded-lg"
         >
           Focus View
         </button>
         <button
-          id="nav-dashboard"
+          id="nav-view-dashboard"
           type="button"
-          class="join-item btn btn-xs sm:btn-sm btn-ghost font-mono text-[11px] uppercase tracking-wider"
+          class="btn btn-xs sm:btn-sm btn-ghost font-mono text-xs rounded-lg gap-1.5"
         >
-          Dashboard (<span id="nav-dash-count">1</span>)
+          <span>Dashboard</span>
+          <span id="nav-timer-count" class="badge badge-xs badge-neutral font-mono">1</span>
         </button>
       </div>
-    </div>
 
-    <!-- Right Telemetry, Ambient Pipe & Theme Selector -->
-    <div class="navbar-end gap-2 sm:gap-3 font-mono text-[11px] sm:text-xs">
-      <span id="fps-counter" class="hidden lg:inline opacity-70 tabular-nums">FPS: --</span>
-      <span id="clock-utc" class="hidden md:inline tabular-nums font-medium">UTC --:--:--</span>
+      <!-- Right Controls: Inconspicuous Pipe Toggle, 3-Way Theme Selector & Accent Swatch -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="btn-pipe-toggle"
+          type="button"
+          class="btn btn-ghost btn-xs px-1.5 min-h-0 h-7 rounded-md border border-transparent opacity-35 grayscale hover:opacity-75 transition-all"
+          title="Pipe: Off"
+          aria-pressed="false"
+        >
+          <span aria-hidden="true" class="text-[13px] leading-none">🪈</span>
+        </button>
 
-      <!-- Inconspicuous Ambient Pipe Toggle -->
-      <button
-        id="pipe-toggle"
-        type="button"
-        aria-pressed="false"
-        title="Ambient Pipe: Off"
-        class="btn btn-ghost btn-xs btn-circle border border-transparent opacity-35 hover:opacity-80 transition-all select-none text-xs"
-      >
-        <span id="pipe-icon" class="grayscale transition-all">🪈</span>
-      </button>
+        <div
+          class="flex items-center bg-base-300 p-0.5 rounded-lg border border-base-content/10"
+          role="group"
+          aria-label="Color theme"
+        >
+          <button
+            id="btn-theme-system"
+            type="button"
+            class="btn btn-xs font-mono text-[10px] px-2 h-6 min-h-0 rounded-md btn-primary"
+            title="Follow System Theme"
+          >
+            SYS
+          </button>
+          <button
+            id="btn-theme-light"
+            type="button"
+            class="btn btn-xs font-mono text-[11px] px-2 h-6 min-h-0 rounded-md btn-ghost"
+            title="Light Theme"
+          >
+            ☀
+          </button>
+          <button
+            id="btn-theme-dark"
+            type="button"
+            class="btn btn-xs font-mono text-[11px] px-2 h-6 min-h-0 rounded-md btn-ghost"
+            title="Dark Theme"
+          >
+            ☾
+          </button>
+        </div>
 
-      <!-- 3-Way Theme Selector (System / Light / Dark) -->
-      <div class="join bg-base-100 p-0.5 rounded-lg border border-base-300" role="group" aria-label="Color Theme">
-        <button
-          type="button"
-          data-theme-opt="system"
-          title="Follow System Theme"
-          class="theme-opt-btn join-item btn btn-xs font-mono text-[10px] px-1.5 sm:px-2"
+        <!-- Circular Accent Color Picker -->
+        <label
+          id="accent-color-swatch"
+          for="accent-color-input"
+          class="relative w-5 h-5 rounded-full bg-primary border border-base-content/25 shadow-sm cursor-pointer hover:scale-110 active:scale-95 transition-transform shrink-0"
+          title="Accent Color (Double-click to reset)"
+          aria-label="Choose accent color"
         >
-          SYS
-        </button>
-        <button
-          type="button"
-          data-theme-opt="light"
-          title="Light Theme"
-          class="theme-opt-btn join-item btn btn-xs font-mono text-[10px] px-1.5 sm:px-2"
-        >
-          ☀
-        </button>
-        <button
-          type="button"
-          data-theme-opt="dark"
-          title="Dark Theme"
-          class="theme-opt-btn join-item btn btn-xs font-mono text-[10px] px-1.5 sm:px-2"
-        >
-          ☾
-        </button>
+          <input
+            id="accent-color-input"
+            type="color"
+            value="#646ee4"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
+        </label>
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 flex-1 flex flex-col justify-center gap-6">
+  <!-- Main Workspace Container -->
+  <main id="main-workspace" class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-10 flex flex-col justify-start">
 
-    <!-- ========================================================= -->
-    <!-- VIEW 1: SINGLE-TIMER FOCUS VIEW                           -->
-    <!-- ========================================================= -->
-    <div id="view-focus" class="flex flex-col gap-6">
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: FOCUS VIEW (SINGLE ACTIVE TIMER WITH FULL TELEMETRY)          -->
+    <!-- ===================================================================== -->
+    <section id="view-focus" class="w-full flex flex-col gap-6">
 
-      <!-- Active Timer Switcher Strip -->
-      <section class="flex flex-wrap items-center justify-between gap-2 bg-base-200/70 border border-base-300 rounded-xl px-3 py-2">
-        <div id="focus-timer-pills" class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <!-- Populated dynamically -->
+      <!-- Quick Timer Switcher Strip -->
+      <div class="flex items-center justify-between gap-2 bg-base-200/70 border border-base-content/10 p-2 rounded-2xl">
+        <div id="focus-timer-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1">
+          <!-- Populated dynamically via JS in Dashboard sort order -->
         </div>
         <button
-          id="btn-focus-new-timer"
+          id="btn-focus-add-timer"
           type="button"
-          class="btn btn-xs sm:btn-sm btn-outline btn-primary font-mono text-[11px] uppercase tracking-wider shrink-0"
+          class="btn btn-xs sm:btn-sm btn-ghost border border-base-content/15 font-mono text-xs shrink-0 gap-1"
+          title="Create a new countdown timer"
         >
-          + New Timer
+          <span>+ New</span>
         </button>
-      </section>
+      </div>
 
-      <!-- Target & Start Configuration Bar -->
-      <section class="card bg-base-200 border border-base-300 shadow-sm">
-        <div class="card-body p-4 sm:p-6 gap-4">
-          <form id="target-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-            <!-- Event Name -->
-            <div class="form-control md:col-span-4">
-              <label for="event-name-input" class="label py-1">
-                <span class="label-text font-mono text-xs uppercase tracking-wider opacity-75">Target Event Name</span>
-              </label>
-              <input
-                id="event-name-input"
-                type="text"
-                maxlength="48"
-                placeholder="e.g., LAUNCH WINDOW"
-                class="input input-bordered input-sm sm:input-md bg-base-100 font-mono text-sm w-full focus:input-primary"
-              />
+      <!-- Primary Countdown Display Card -->
+      <div class="card bg-base-200 shadow-2xl border border-base-content/10 rounded-2xl overflow-hidden">
+        <div class="card-body p-6 sm:p-10 gap-6">
+
+          <!-- Top Card Header: Live Telemetry Badge (Left) + Edit & Share Actions (Right) -->
+          <div class="w-full flex items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-base-300 text-xs font-mono uppercase tracking-wider text-base-content/80">
+              <span id="status-dot" class="w-2 h-2 rounded-full bg-success"></span>
+              <span id="status-text">LIVE TELEMETRY</span>
             </div>
 
-            <!-- Start Timestamp Input -->
-            <div class="form-control md:col-span-3">
-              <label for="start-datetime-input" class="label py-1">
-                <span class="label-text font-mono text-xs uppercase tracking-wider opacity-75">Start Timestamp (Local)</span>
-                <button
-                  id="btn-set-start-now"
-                  type="button"
-                  class="label-text-alt font-mono text-[11px] text-primary hover:underline uppercase cursor-pointer"
-                  title="Reset Start Timestamp to current time"
-                >
-                  [Set Now]
+            <div class="flex items-center gap-1.5">
+              <button
+                id="btn-toggle-edit"
+                type="button"
+                class="btn btn-xs sm:btn-sm btn-ghost border border-base-content/15 font-mono text-xs gap-1.5"
+                title="Edit Timer"
+                aria-label="Edit Timer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+                <span id="btn-toggle-edit-label" class="hidden sm:inline">Edit</span>
+              </button>
+
+              <button
+                id="btn-share-link"
+                type="button"
+                class="btn btn-xs sm:btn-sm btn-outline btn-primary font-mono text-xs gap-1.5"
+                title="Copy Share Link"
+                aria-label="Copy Share Link"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+                <span class="hidden sm:inline">Share</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- FOCUS MODE A: LIVE COUNTDOWN DISPLAY -->
+          <div id="focus-countdown-panel" class="w-full flex flex-col items-center text-center gap-6">
+            <!-- Event Title -->
+            <h1 id="event-title-display" class="text-2xl sm:text-4xl font-bold tracking-tight text-base-content break-words max-w-2xl">
+              NEXT HOUR MARKER
+            </h1>
+
+            <!-- Primary High-Precision Readout -->
+            <div class="w-full py-4 sm:py-6 px-3 rounded-xl bg-base-300/70 border border-base-content/5 flex flex-col items-center justify-center overflow-x-auto">
+              <div
+                id="primary-countdown-display"
+                class="font-mono tabular-readout font-bold text-3xl sm:text-5xl md:text-6xl tracking-tight text-primary whitespace-nowrap select-all"
+                aria-live="off"
+              >
+                00s
+              </div>
+            </div>
+
+            <!-- Scale Selector Tabs + Decimal Precision Control -->
+            <div class="w-full flex flex-col items-center gap-3">
+              <div role="tablist" aria-label="Time scale units" class="tabs tabs-boxed bg-base-300 p-1.5 rounded-xl flex flex-wrap justify-center gap-1">
+                <button role="tab" type="button" data-unit="dynamic" class="tab tab-active font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Dynamic
                 </button>
-              </label>
-              <input
-                id="start-datetime-input"
-                type="datetime-local"
-                step="1"
-                required
-                class="input input-bordered input-sm sm:input-md bg-base-100 font-mono text-xs sm:text-sm w-full focus:input-primary"
-              />
-            </div>
+                <button role="tab" type="button" data-unit="years" class="tab font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Years
+                </button>
+                <button role="tab" type="button" data-unit="days" class="tab font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Days
+                </button>
+                <button role="tab" type="button" data-unit="hours" class="tab font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Hours
+                </button>
+                <button role="tab" type="button" data-unit="minutes" class="tab font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Minutes
+                </button>
+                <button role="tab" type="button" data-unit="seconds" class="tab font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Seconds
+                </button>
+                <button role="tab" type="button" data-unit="microseconds" class="tab font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Microseconds
+                </button>
+                <button role="tab" type="button" data-unit="nanoseconds" class="tab font-mono text-xs sm:text-sm font-semibold transition-all">
+                  Nanoseconds
+                </button>
+              </div>
 
-            <!-- Target Timestamp Input -->
-            <div class="form-control md:col-span-3">
-              <label for="target-datetime-input" class="label py-1">
-                <span class="label-text font-mono text-xs uppercase tracking-wider opacity-75">Target Timestamp (Local)</span>
-              </label>
-              <input
-                id="target-datetime-input"
-                type="datetime-local"
-                step="1"
-                required
-                class="input input-bordered input-sm sm:input-md bg-base-100 font-mono text-xs sm:text-sm w-full focus:input-primary"
-              />
-            </div>
-
-            <!-- Submit Action -->
-            <div class="md:col-span-2 flex">
-              <button type="submit" class="btn btn-primary btn-sm sm:btn-md w-full font-mono uppercase tracking-wider text-xs">
-                Update Timer
-              </button>
-            </div>
-          </form>
-
-          <!-- Quick Presets & Timer Secondary Actions -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-base-300/70">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-[11px] uppercase tracking-wider opacity-60 mr-1">Quick Offset:</span>
-              <button type="button" data-preset="10s" class="preset-btn btn btn-xs btn-ghost border border-base-300 font-mono">+10s</button>
-              <button type="button" data-preset="1m" class="preset-btn btn btn-xs btn-ghost border border-base-300 font-mono">+1m</button>
-              <button type="button" data-preset="10m" class="preset-btn btn btn-xs btn-ghost border border-base-300 font-mono">+10m</button>
-              <button type="button" data-preset="1h" class="preset-btn btn btn-xs btn-ghost border border-base-300 font-mono">+1h</button>
-              <button type="button" data-preset="24h" class="preset-btn btn btn-xs btn-ghost border border-base-300 font-mono">+24h</button>
-            </div>
-            <div class="flex items-center gap-2 ml-auto">
-              <button
-                id="btn-copy-link"
-                type="button"
-                title="Copy shareable link for this timer"
-                class="btn btn-xs btn-ghost border border-base-300 font-mono text-[11px]"
+              <!-- Post-Decimal Precision Control -->
+              <div
+                id="decimal-control-bar"
+                class="flex items-center gap-2 bg-base-300/80 border border-base-content/10 px-3 py-1.5 rounded-xl"
               >
-                Share Link
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Unit Mode Switcher & Decimal Precision Controls -->
-      <section class="flex flex-wrap items-center justify-between gap-3">
-        <!-- Unit Scale Tabs -->
-        <div role="tablist" aria-label="Countdown Unit Scale" class="tabs tabs-boxed bg-base-200 border border-base-300 p-1 rounded-xl flex-wrap">
-          <button type="button" role="tab" data-unit="standard" class="unit-tab tab tab-active font-mono text-xs uppercase tracking-wider font-semibold">
-            Standard
-          </button>
-          <button type="button" role="tab" data-unit="hours" class="unit-tab tab font-mono text-xs uppercase tracking-wider font-semibold">
-            Hours
-          </button>
-          <button type="button" role="tab" data-unit="minutes" class="unit-tab tab font-mono text-xs uppercase tracking-wider font-semibold">
-            Minutes
-          </button>
-          <button type="button" role="tab" data-unit="seconds" class="unit-tab tab font-mono text-xs uppercase tracking-wider font-semibold">
-            Seconds
-          </button>
-          <button type="button" role="tab" data-unit="microseconds" class="unit-tab tab font-mono text-xs uppercase tracking-wider font-semibold">
-            Microseconds (µs)
-          </button>
-          <button type="button" role="tab" data-unit="nanoseconds" class="unit-tab tab font-mono text-xs uppercase tracking-wider font-semibold">
-            Nanoseconds (ns)
-          </button>
-        </div>
-
-        <!-- Decimal Precision Control (for non-standard units, 0 to 3 dp) -->
-        <div id="focus-dp-control" class="hidden items-center gap-2 bg-base-200 border border-base-300 rounded-xl px-3 py-1.5">
-          <span class="font-mono text-[11px] uppercase tracking-wider opacity-70">Decimals:</span>
-          <div class="join">
-            <button id="btn-focus-dp-dec" type="button" class="join-item btn btn-xs btn-ghost border border-base-300 font-mono px-2" title="Decrease decimal places">−</button>
-            <span id="focus-dp-val" class="join-item btn btn-xs btn-ghost no-animation border-y border-base-300 font-mono tabular-nums px-2.5">0</span>
-            <button id="btn-focus-dp-inc" type="button" class="join-item btn btn-xs btn-ghost border border-base-300 font-mono px-2" title="Increase decimal places">+</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Primary High-Resolution Countdown Display -->
-      <section class="card bg-base-200 border border-base-300 shadow-xl overflow-hidden">
-        <div class="card-body p-6 sm:p-10 md:p-12 gap-6">
-
-          <!-- Event Header & Polarity Indicator -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-base-300 pb-4">
-            <div class="flex items-center gap-2.5">
-              <span id="polarity-badge" class="badge badge-primary font-mono font-bold text-xs tracking-widest uppercase py-2.5 px-3">
-                T-MINUS
-              </span>
-              <h1 id="event-title-display" class="text-lg sm:text-2xl font-bold tracking-tight truncate">
-                T-ZERO // NEXT HOUR MARK
-              </h1>
-            </div>
-            <div id="target-iso-display" class="font-mono text-xs opacity-70 tabular-nums">
-              TARGET: --
-            </div>
-          </div>
-
-          <!-- MODE A: Standard Breakdown (Days : Hours : Minutes : Seconds . Milliseconds) -->
-          <div id="display-standard" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 py-2">
-            <!-- Days -->
-            <div class="bg-base-100 border border-base-300 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center">
-              <span id="std-days" class="font-mono font-extrabold text-4xl sm:text-6xl md:text-7xl tracking-tight tabular-nums">00</span>
-              <span class="font-mono text-[11px] sm:text-xs uppercase tracking-widest opacity-60 mt-2">Days</span>
-            </div>
-
-            <!-- Hours -->
-            <div class="bg-base-100 border border-base-300 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center">
-              <span id="std-hours" class="font-mono font-extrabold text-4xl sm:text-6xl md:text-7xl tracking-tight tabular-nums">00</span>
-              <span class="font-mono text-[11px] sm:text-xs uppercase tracking-widest opacity-60 mt-2">Hours</span>
-            </div>
-
-            <!-- Minutes -->
-            <div class="bg-base-100 border border-base-300 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center">
-              <span id="std-minutes" class="font-mono font-extrabold text-4xl sm:text-6xl md:text-7xl tracking-tight tabular-nums">00</span>
-              <span class="font-mono text-[11px] sm:text-xs uppercase tracking-widest opacity-60 mt-2">Minutes</span>
-            </div>
-
-            <!-- Seconds + Milliseconds -->
-            <div class="bg-base-100 border border-base-300 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center">
-              <div class="font-mono font-extrabold text-4xl sm:text-6xl md:text-7xl tracking-tight tabular-nums flex items-baseline">
-                <span id="std-seconds">00</span><span class="text-primary text-2xl sm:text-3xl md:text-4xl font-bold">.<span id="std-millis">000</span></span>
-              </div>
-              <span class="font-mono text-[11px] sm:text-xs uppercase tracking-widest opacity-60 mt-2">Seconds</span>
-            </div>
-          </div>
-
-          <!-- MODE B: Single-Unit High-Precision Readout (Hours / Minutes / Seconds / µs / ns) -->
-          <div id="display-single-unit" class="hidden flex-col items-center justify-center bg-base-100 border border-base-300 rounded-2xl px-4 py-8 sm:px-8 sm:py-12 text-center">
-            <div class="w-full overflow-x-auto py-1">
-              <div id="single-unit-readout" class="font-mono font-extrabold text-3xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tight tabular-nums whitespace-nowrap">
-                0
-              </div>
-            </div>
-            <div id="single-unit-label" class="font-mono text-xs sm:text-sm uppercase tracking-widest text-primary font-semibold mt-3">
-              TOTAL NANOSECONDS REMAINING
-            </div>
-          </div>
-
-          <!-- Interval Progress Bar -->
-          <div class="space-y-2 pt-2">
-            <div class="flex flex-wrap justify-between items-center gap-2 font-mono text-[11px] opacity-70">
-              <span id="start-iso-display">START: --</span>
-              <span id="progress-percent" class="font-semibold text-base-content">0.00% ELAPSED</span>
-            </div>
-            <div class="w-full h-2.5 bg-base-300 rounded-full overflow-hidden">
-              <div id="progress-bar-fill" class="progress-fill h-full w-full bg-primary rounded-full" style="transform: scaleX(0);"></div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-    </div>
-
-    <!-- ========================================================= -->
-    <!-- VIEW 2: MULTI-TIMER DASHBOARD VIEW                        -->
-    <!-- ========================================================= -->
-    <div id="view-dashboard" class="hidden flex-col gap-6">
-
-      <!-- Dashboard Control Bar -->
-      <section class="card bg-base-200 border border-base-300 shadow-sm">
-        <div class="card-body p-4 sm:p-5 gap-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 class="font-mono text-sm sm:text-base font-bold uppercase tracking-wider">
-                Multi-Timer Telemetry Matrix
-              </h2>
-              <p class="font-mono text-xs opacity-65 mt-0.5">
-                Simultaneous sub-quantum tracking across all active events. Click any unit pill on a card to switch scale independently.
-              </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-              <label class="flex items-center gap-1.5 bg-base-100 border border-base-300 rounded-lg px-2.5 py-1">
-                <span class="font-mono text-[10px] uppercase tracking-wider opacity-65">Sort:</span>
-                <select
-                  id="dash-sort-select"
-                  aria-label="Sort dashboard timers"
-                  class="bg-transparent font-mono text-xs font-semibold focus:outline-none cursor-pointer"
+                <span id="decimal-control-label" class="font-mono text-xs uppercase tracking-wider opacity-70">Decimals:</span>
+                <button
+                  id="btn-dec-minus"
+                  type="button"
+                  class="btn btn-xs btn-square btn-ghost font-mono text-sm"
+                  title="Decrease decimal places"
+                  aria-label="Decrease decimal places"
                 >
-                  <option value="added">Date Added</option>
-                  <option value="soonest">Soonest First</option>
-                  <option value="furthest">Furthest First</option>
-                  <option value="custom">Custom Order</option>
-                </select>
-              </label>
-              <button
-                id="btn-dash-toggle-create"
-                type="button"
-                class="btn btn-primary btn-sm font-mono uppercase tracking-wider text-xs"
-              >
-                + New Timer
-              </button>
+                  −
+                </button>
+                <span id="decimal-places-value" class="font-mono text-xs font-bold px-2 min-w-[3.5rem] text-center">
+                  0 dp
+                </span>
+                <button
+                  id="btn-dec-plus"
+                  type="button"
+                  class="btn btn-xs btn-square btn-ghost font-mono text-sm"
+                  title="Increase decimal places"
+                  aria-label="Increase decimal places"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <!-- Elapsed Progress Bar -->
+            <div class="w-full max-w-2xl flex flex-col gap-1.5">
+              <div class="flex justify-between text-xs font-mono opacity-75">
+                <span id="start-label">START: --</span>
+                <span id="progress-percent-label">0.00% ELAPSED</span>
+                <span id="target-label">TARGET: --</span>
+              </div>
+              <progress
+                id="countdown-progress"
+                class="progress progress-primary w-full h-2.5 rounded-full"
+                value="0"
+                max="100"
+              ></progress>
             </div>
           </div>
 
-          <!-- Collapsible Quick-Create Timer Drawer -->
-          <form id="dash-create-form" class="hidden grid-cols-1 md:grid-cols-12 gap-3 items-end pt-3 border-t border-base-300">
+          <!-- FOCUS MODE B: TIMER CONFIGURATION / EDIT PANEL -->
+          <div id="focus-edit-panel" class="w-full hidden flex-col gap-5 text-left pt-2 border-t border-base-content/10">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm sm:text-base font-mono font-bold uppercase tracking-wider text-primary">
+                Configure Timer
+              </h2>
+              <span id="precision-note" class="text-xs font-mono opacity-60">
+                Sub-µs interpolation via performance.now()
+              </span>
+            </div>
+
+            <form id="countdown-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+              <!-- Event Name -->
+              <div class="form-control md:col-span-4">
+                <label for="event-name-input" class="label py-1">
+                  <span class="label-text font-mono text-xs uppercase opacity-75">Event Name</span>
+                </label>
+                <input
+                  id="event-name-input"
+                  type="text"
+                  placeholder="e.g., Product Launch"
+                  maxlength="48"
+                  class="input input-bordered input-sm sm:input-md bg-base-100 font-medium w-full focus:input-primary"
+                />
+              </div>
+
+              <!-- Start Date & Time (Optional) -->
+              <div class="form-control md:col-span-4">
+                <label for="start-datetime-input" class="label py-1">
+                  <span class="label-text font-mono text-xs uppercase opacity-75">Start Timestamp</span>
+                </label>
+                <input
+                  id="start-datetime-input"
+                  type="datetime-local"
+                  step="1"
+                  class="input input-bordered input-sm sm:input-md bg-base-100 font-mono text-xs sm:text-sm w-full focus:input-primary"
+                />
+              </div>
+
+              <!-- Target Date & Time -->
+              <div class="form-control md:col-span-4">
+                <label for="target-datetime-input" class="label py-1">
+                  <span class="label-text font-mono text-xs uppercase opacity-75">Target Timestamp</span>
+                </label>
+                <input
+                  id="target-datetime-input"
+                  type="datetime-local"
+                  step="1"
+                  required
+                  class="input input-bordered input-sm sm:input-md bg-base-100 font-mono text-xs sm:text-sm w-full focus:input-primary"
+                />
+              </div>
+
+              <!-- Quick Presets & Submit Row -->
+              <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-base-content/10">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-mono opacity-60 mr-1">Quick Offset:</span>
+                  <button type="button" data-offset-sec="10" class="preset-btn btn btn-xs btn-ghost border border-base-content/15 font-mono">+10s</button>
+                  <button type="button" data-offset-sec="60" class="preset-btn btn btn-xs btn-ghost border border-base-content/15 font-mono">+1m</button>
+                  <button type="button" data-offset-sec="300" class="preset-btn btn btn-xs btn-ghost border border-base-content/15 font-mono">+5m</button>
+                  <button type="button" data-offset-sec="3600" class="preset-btn btn btn-xs btn-ghost border border-base-content/15 font-mono">+1h</button>
+                  <button type="button" data-offset-sec="86400" class="preset-btn btn btn-xs btn-ghost border border-base-content/15 font-mono">+24h</button>
+                </div>
+
+                <div class="flex items-center gap-2 ml-auto">
+                  <button
+                    id="btn-cancel-edit"
+                    type="button"
+                    class="btn btn-sm btn-ghost border border-base-content/15 font-mono text-xs uppercase tracking-wider"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    class="btn btn-primary btn-sm font-mono text-xs uppercase tracking-wider"
+                  >
+                    Save Timer
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: MULTI-TIMER DASHBOARD VIEW                                    -->
+    <!-- ===================================================================== -->
+    <section id="view-dashboard" class="w-full hidden flex-col gap-6">
+
+      <!-- Dashboard Header & Controls -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-base-200 p-5 rounded-2xl border border-base-content/10 shadow-lg">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Multi-Timer Dashboard</h1>
+          <p class="text-xs sm:text-sm font-mono opacity-70 mt-0.5">
+            Monitor, sort, & manage simultaneous countdowns.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Sort Selector -->
+          <div class="flex items-center gap-1.5 bg-base-300 px-2.5 py-1 rounded-xl border border-base-content/10">
+            <label for="dash-sort-select" class="text-[11px] font-mono uppercase opacity-70">Sort:</label>
+            <select
+              id="dash-sort-select"
+              class="select select-ghost select-xs font-mono text-xs focus:outline-none pr-6"
+              aria-label="Sort timers"
+            >
+              <option value="added">Date Added</option>
+              <option value="soonest">Soonest First</option>
+              <option value="furthest">Furthest First</option>
+              <option value="custom">Custom Order</option>
+            </select>
+          </div>
+
+          <!-- Dashboard Columns Stepper -->
+          <div
+            class="flex items-center gap-1 bg-base-300 px-2.5 py-1 rounded-xl border border-base-content/10"
+            title="Adjust dashboard columns (saved to cookies)"
+          >
+            <span class="text-[11px] font-mono uppercase opacity-70">Cols:</span>
+            <button
+              id="btn-dash-cols-minus"
+              type="button"
+              class="btn btn-xs btn-square btn-ghost font-mono text-xs h-5 min-h-0 w-5"
+              aria-label="Decrease dashboard columns"
+            >
+              −
+            </button>
+            <span id="dash-cols-value" class="font-mono text-xs font-bold px-1 min-w-[1.25rem] text-center">
+              2
+            </span>
+            <button
+              id="btn-dash-cols-plus"
+              type="button"
+              class="btn btn-xs btn-square btn-ghost font-mono text-xs h-5 min-h-0 w-5"
+              aria-label="Increase dashboard columns"
+            >
+              +
+            </button>
+          </div>
+
+          <button
+            id="btn-dash-toggle-create"
+            type="button"
+            class="btn btn-primary btn-sm font-mono text-xs gap-1.5"
+          >
+            <span>+ Add New Timer</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible New Timer Creation Panel -->
+      <div id="dash-create-panel" class="hidden card bg-base-200 border border-primary/40 shadow-xl rounded-2xl">
+        <div class="card-body p-5 sm:p-6 gap-4">
+          <div class="flex items-center justify-between border-b border-base-content/10 pb-2.5">
+            <h2 class="text-xs sm:text-sm font-mono font-bold uppercase tracking-wider text-primary">
+              Create New Countdown Timer
+            </h2>
+            <button id="btn-dash-cancel-create" type="button" class="btn btn-xs btn-ghost font-mono">✕ Close</button>
+          </div>
+
+          <form id="dash-create-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             <div class="form-control md:col-span-4">
               <label for="dash-new-name" class="label py-1">
-                <span class="label-text font-mono text-[11px] uppercase tracking-wider opacity-75">Event Name</span>
+                <span class="label-text font-mono text-xs uppercase opacity-75">Event Name</span>
               </label>
               <input
                 id="dash-new-name"
                 type="text"
+                placeholder="e.g., Rocket Ignition"
                 maxlength="48"
-                placeholder="e.g., ORBITAL INSERTION"
-                class="input input-bordered input-sm bg-base-100 font-mono text-xs w-full focus:input-primary"
-              />
-            </div>
-
-            <div class="form-control md:col-span-3">
-              <label for="dash-new-start" class="label py-1">
-                <span class="label-text font-mono text-[11px] uppercase tracking-wider opacity-75">Start Timestamp</span>
-              </label>
-              <input
-                id="dash-new-start"
-                type="datetime-local"
-                step="1"
                 required
-                class="input input-bordered input-sm bg-base-100 font-mono text-xs w-full focus:input-primary"
+                class="input input-bordered input-sm bg-base-100 font-medium w-full"
               />
             </div>
 
             <div class="form-control md:col-span-3">
               <label for="dash-new-target" class="label py-1">
-                <span class="label-text font-mono text-[11px] uppercase tracking-wider opacity-75">Target Timestamp</span>
+                <span class="label-text font-mono text-xs uppercase opacity-75">Target Timestamp</span>
               </label>
               <input
                 id="dash-new-target"
                 type="datetime-local"
                 step="1"
                 required
-                class="input input-bordered input-sm bg-base-100 font-mono text-xs w-full focus:input-primary"
+                class="input input-bordered input-sm bg-base-100 font-mono text-xs w-full"
               />
             </div>
 
-            <div class="md:col-span-2 flex gap-2">
-              <button type="submit" class="btn btn-primary btn-sm flex-1 font-mono uppercase text-xs">
-                Add
-              </button>
-              <button id="btn-dash-cancel-create" type="button" class="btn btn-ghost btn-sm border border-base-300 font-mono text-xs">
-                Cancel
+            <div class="form-control md:col-span-3">
+              <label for="dash-new-unit" class="label py-1">
+                <span class="label-text font-mono text-xs uppercase opacity-75">Default Scale</span>
+              </label>
+              <select id="dash-new-unit" class="select select-bordered select-sm bg-base-100 font-mono text-xs w-full">
+                <option value="dynamic">Dynamic</option>
+                <option value="years">Years</option>
+                <option value="days">Days</option>
+                <option value="hours">Hours</option>
+                <option value="minutes">Minutes</option>
+                <option value="seconds">Seconds</option>
+                <option value="microseconds">Microseconds</option>
+                <option value="nanoseconds">Nanoseconds</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <button type="submit" class="btn btn-primary btn-sm w-full font-mono text-xs uppercase">
+                Create
               </button>
             </div>
           </form>
         </div>
-      </section>
+      </div>
 
-      <!-- Multi-Timer Cards Grid -->
-      <section id="dashboard-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-        <!-- Timer cards rendered dynamically -->
-      </section>
-    </div>
-
+      <!-- Responsive Grid of Live Timer Cards -->
+      <div id="dashboard-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
   </main>
 
-  <!-- Minimalist Telemetry Footer -->
-  <footer class="border-t border-base-300 bg-base-200/50 py-3 px-4 sm:px-8 text-center sm:text-left">
-    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 font-mono text-[11px] opacity-65">
-      <div>
-        ENGINE: <span class="font-semibold">performance.timeOrigin + performance.now()</span> (BigInt Sub-Quantum Interpolated)
-      </div>
-      <div id="local-tz-display">
-        TZ: LOCAL
-      </div>
-    </div>
-  </footer>
-
-  <!-- Toast Notification -->
+  <!-- Toast Notification Banner (Non-blocking feedback) -->
   <div id="toast-container" class="toast toast-bottom toast-end z-50 hidden">
-    <div id="toast-box" class="alert alert-success font-mono text-xs py-2.5 px-4 shadow-lg">
-      <span id="toast-message">Share link copied to clipboard.</span>
+    <div class="alert alert-success shadow-lg font-mono text-xs py-2.5 px-4 rounded-xl">
+      <span id="toast-message">Action completed!</span>
     </div>
   </div>
 
+  <!-- Minimalist Telemetry Footer -->
+  <footer class="w-full py-4 px-6 border-t border-base-content/5 text-center text-xs font-mono opacity-50">
+    TIME//TIL ENGINE &bull; EPOCH ANCHORED + MONOTONIC SUB-MILLISECOND INTERPOLATION
+  </footer>
+
+  <!-- Core Countdown & Multi-Timer State Engine -->
   <script>
-    (() => {
+    (function () {
       'use strict';
 
-      const STORAGE_KEY = 'chrono_ns_timers_v1';
+      // =========================================================================
+      // 1. CONSTANTS, STORAGE KEYS & BIGINT TIME CONVERSION FACTORS
+      // =========================================================================
+      const STORAGE_KEY = 'chrono_ns_timers_v2';
       const COOKIE_PREFS_KEY = 'chrono_ns_dash_prefs';
       const THEME_STORAGE_KEY = 'chrono_ns_theme';
-      const VALID_UNITS = ['standard', 'hours', 'minutes', 'seconds', 'microseconds', 'nanoseconds'];
+      const ACCENT_STORAGE_KEY = 'chrono_ns_accent';
+      const PIPE_SOUND_FILE = './metal-pipe-clang.mp3';
+
+      const NS_PER_MICROSECOND = 1_000n;
+      const NS_PER_MILLISECOND = 1_000_000n;
+      const NS_PER_SECOND      = 1_000_000_000n;
+      const NS_PER_MINUTE      = 60_000_000_000n;
+      const NS_PER_HOUR        = 3_600_000_000_000n;
+      const NS_PER_DAY         = 86_400_000_000_000n;
+      const NS_PER_MONTH       = 2_629_746_000_000_000n; // Average Gregorian month (30.436875 days)
+      const NS_PER_YEAR        = 31_556_952_000_000_000n; // Average Gregorian year (365.2425 days)
+
+      const VALID_UNITS = ['dynamic', 'years', 'days', 'hours', 'minutes', 'seconds', 'microseconds', 'nanoseconds'];
       const VALID_SORTS = ['added', 'soonest', 'furthest', 'custom'];
       const MIN_DECIMALS = 0;
       const MAX_DECIMALS = 3;
+      const MIN_DASH_COLS = 1;
+      const MAX_DASH_COLS = 4;
 
       const UNIT_META = {
-        standard: { short: 'STD', label: 'STANDARD BREAKDOWN' },
-        hours: { short: 'HR', label: 'TOTAL HOURS' },
-        minutes: { short: 'MIN', label: 'TOTAL MINUTES' },
-        seconds: { short: 'SEC', label: 'TOTAL SECONDS' },
-        microseconds: { short: 'µs', label: 'TOTAL MICROSECONDS (µs)' },
-        nanoseconds: { short: 'ns', label: 'TOTAL NANOSECONDS (ns)' }
+        dynamic: { short: 'DYN' },
+        years: { short: 'YR' },
+        days: { short: 'DAY' },
+        hours: { short: 'HR' },
+        minutes: { short: 'MIN' },
+        seconds: { short: 'SEC' },
+        microseconds: { short: 'µs' },
+        nanoseconds: { short: 'ns' }
       };
 
-      // High-precision wall-clock anchor in nanoseconds (BigInt)
-      const ORIGIN_NS = BigInt(Math.round(performance.timeOrigin * 1_000_000));
+      // Anchor Unix Epoch milliseconds to high-resolution monotonic performance.now()
+      const anchorEpochMs = Date.now();
+      const anchorPerfMs = performance.now();
 
+      function getNowNanosecondsBigInt() {
+        const elapsedPerfMs = performance.now() - anchorPerfMs;
+        const currentTotalMs = anchorEpochMs + elapsedPerfMs;
+        const wholeMs = Math.floor(currentTotalMs);
+        const subMsNs = Math.round((currentTotalMs - wholeMs) * 1_000_000);
+        return BigInt(wholeMs) * NS_PER_MILLISECOND + BigInt(subMsNs);
+      }
+
+      // =========================================================================
+      // 2. APPLICATION STATE & COOKIE / STORAGE PERSISTENCE
+      // =========================================================================
       const state = {
         view: 'focus', // 'focus' | 'dashboard'
+        isEditingFocus: false,
         timers: [],
         activeTimerId: null,
         sortBy: 'added', // 'added' | 'soonest' | 'furthest' | 'custom'
-        customOrderIds: [],
+        customOrder: [], // array of timer IDs
+        dashCols: 2,     // 1 to 4 columns on Dashboard
         themePreference: 'system', // 'system' | 'light' | 'dark'
-        theme: 'dark',
-        lastFpsTime: performance.now(),
-        lastFramePerf: performance.now(),
-        lastQuantumIndex: 0n,
-        subQuantumNs: 0,
-        frameCount: 0,
-        lastUtcSecond: -1
+        accentColor: null,
+        pipeEnabled: false,
+        draggedTimerId: null,
+        animationFrameId: null
       };
 
-      let draggedTimerId = null;
-
-      // Cache of DOM nodes for dashboard cards to update at 60+ FPS without re-rendering HTML
-      const dashboardCardDomMap = new Map();
-
-      // DOM References — Global & Header
-      const elHtml = document.documentElement;
-      const elThemeButtons = document.querySelectorAll('.theme-opt-btn');
-      const elPipeToggle = document.getElementById('pipe-toggle');
-      const elPipeIcon = document.getElementById('pipe-icon');
-      const elStatusDot = document.getElementById('status-dot');
-      const elTimerCountBadge = document.getElementById('timer-count-badge');
-      const elNavFocus = document.getElementById('nav-focus');
-      const elNavDashboard = document.getElementById('nav-dashboard');
-      const elNavDashCount = document.getElementById('nav-dash-count');
-      const elFpsCounter = document.getElementById('fps-counter');
-      const elClockUtc = document.getElementById('clock-utc');
-      const elLocalTz = document.getElementById('local-tz-display');
-
-      // Workspace Views
-      const elViewFocus = document.getElementById('view-focus');
-      const elViewDashboard = document.getElementById('view-dashboard');
-
-      // Focus View Elements
-      const elFocusTimerPills = document.getElementById('focus-timer-pills');
-      const elBtnFocusNewTimer = document.getElementById('btn-focus-new-timer');
-      const elForm = document.getElementById('target-form');
-      const elEventInput = document.getElementById('event-name-input');
-      const elStartInput = document.getElementById('start-datetime-input');
-      const elBtnSetStartNow = document.getElementById('btn-set-start-now');
-      const elTargetInput = document.getElementById('target-datetime-input');
-      const elBtnCopyLink = document.getElementById('btn-copy-link');
-      const elUnitTabs = document.querySelectorAll('.unit-tab');
-      const elPresetBtns = document.querySelectorAll('.preset-btn');
-
-      // Decimal Precision Elements (Focus View)
-      const elFocusDpControl = document.getElementById('focus-dp-control');
-      const elBtnFocusDpDec = document.getElementById('btn-focus-dp-dec');
-      const elFocusDpVal = document.getElementById('focus-dp-val');
-      const elBtnFocusDpInc = document.getElementById('btn-focus-dp-inc');
-
-      // Focus Readout Elements
-      const elPolarityBadge = document.getElementById('polarity-badge');
-      const elEventTitle = document.getElementById('event-title-display');
-      const elTargetIso = document.getElementById('target-iso-display');
-      const elStartIso = document.getElementById('start-iso-display');
-
-      const elDisplayStandard = document.getElementById('display-standard');
-      const elStdDays = document.getElementById('std-days');
-      const elStdHours = document.getElementById('std-hours');
-      const elStdMinutes = document.getElementById('std-minutes');
-      const elStdSeconds = document.getElementById('std-seconds');
-      const elStdMillis = document.getElementById('std-millis');
-
-      const elDisplaySingle = document.getElementById('display-single-unit');
-      const elSingleReadout = document.getElementById('single-unit-readout');
-      const elSingleLabel = document.getElementById('single-unit-label');
-
-      const elProgressPercent = document.getElementById('progress-percent');
-      const elProgressBar = document.getElementById('progress-bar-fill');
-
-      // Dashboard Elements
-      const elDashSortSelect = document.getElementById('dash-sort-select');
-      const elBtnDashToggleCreate = document.getElementById('btn-dash-toggle-create');
-      const elDashCreateForm = document.getElementById('dash-create-form');
-      const elDashNewName = document.getElementById('dash-new-name');
-      const elDashNewStart = document.getElementById('dash-new-start');
-      const elDashNewTarget = document.getElementById('dash-new-target');
-      const elBtnDashCancelCreate = document.getElementById('btn-dash-cancel-create');
-      const elDashboardGrid = document.getElementById('dashboard-grid');
-
-      // Toast Elements
-      const elToastContainer = document.getElementById('toast-container');
-      const elToastBox = document.getElementById('toast-box');
-      const elToastMessage = document.getElementById('toast-message');
-      let toastTimeout = null;
-
-      // --- Utility Helpers ---
       function generateId() {
-        return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+        return 'tmr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
       }
 
       function clampDecimals(val) {
-        const n = parseInt(val, 10);
-        if (!Number.isFinite(n)) return MIN_DECIMALS;
-        return Math.min(MAX_DECIMALS, Math.max(MIN_DECIMALS, n));
+        const n = Number(val);
+        if (!Number.isFinite(n)) return 0;
+        return Math.min(MAX_DECIMALS, Math.max(MIN_DECIMALS, Math.round(n)));
       }
 
-      function pad2(n) {
-        return n < 10 ? '0' + n : String(n);
+      function clampDashCols(val) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return 2;
+        return Math.min(MAX_DASH_COLS, Math.max(MIN_DASH_COLS, Math.round(n)));
       }
 
-      function pad3(n) {
-        if (n < 10) return '00' + n;
-        if (n < 100) return '0' + n;
-        return String(n);
-      }
-
-      function formatWithCommas(intStr) {
-        return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-      }
-
-      function toLocalDateTimeInputValue(ms) {
-        const d = new Date(ms);
-        const year = d.getFullYear();
-        const month = pad2(d.getMonth() + 1);
-        const day = pad2(d.getDate());
-        const hours = pad2(d.getHours());
-        const mins = pad2(d.getMinutes());
-        const secs = pad2(d.getSeconds());
-        return `${year}-${month}-${day}T${hours}:${mins}:${secs}`;
-      }
-
-      function formatReadableTimestamp(ms) {
-        const d = new Date(ms);
-        const yyyy = d.getFullYear();
-        const mm = pad2(d.getMonth() + 1);
-        const dd = pad2(d.getDate());
-        const hh = pad2(d.getHours());
-        const min = pad2(d.getMinutes());
-        const ss = pad2(d.getSeconds());
-        return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
-      }
-
-      function showToast(msg, isError = false) {
-        elToastMessage.textContent = msg;
-        elToastBox.classList.toggle('alert-error', isError);
-        elToastBox.classList.toggle('alert-success', !isError);
-        elToastContainer.classList.remove('hidden');
-        if (toastTimeout) clearTimeout(toastTimeout);
-        toastTimeout = setTimeout(() => {
-          elToastContainer.classList.add('hidden');
-        }, 2600);
-      }
-
-      function updateDocumentTitle(timer) {
-        if (state.view === 'focus' && timer && timer.eventName && timer.eventName.trim()) {
-          document.title = `TimeTil - ${timer.eventName.trim()}`;
-        } else {
-          document.title = 'TimeTil';
-        }
-      }
-
-      // --- Theme Management (System / Light / Dark) ---
-      const systemDarkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-
-      function applyThemePreference(pref) {
-        const validPref = ['system', 'light', 'dark'].includes(pref) ? pref : 'system';
-        state.themePreference = validPref;
-
-        let resolvedTheme = validPref;
-        if (validPref === 'system') {
-          resolvedTheme = (systemDarkMedia && systemDarkMedia.matches) ? 'dark' : 'light';
-        }
-        state.theme = resolvedTheme;
-        elHtml.setAttribute('data-theme', resolvedTheme);
-
-        elThemeButtons.forEach((btn) => {
-          const isActive = btn.dataset.themeOpt === validPref;
-          btn.classList.toggle('btn-primary', isActive);
-          btn.classList.toggle('btn-ghost', !isActive);
-          btn.classList.toggle('opacity-65', !isActive);
-        });
-
+      // Cookie & Backup Storage for Dashboard Sort, Custom Order & Column Count
+      function setCookie(name, value, days = 365) {
         try {
-          localStorage.setItem(THEME_STORAGE_KEY, validPref);
+          const expires = new Date(Date.now() + days * 864e5).toUTCString();
+          document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
         } catch (_) {}
       }
 
-      if (systemDarkMedia) {
-        const handleSystemThemeChange = () => {
-          if (state.themePreference === 'system') {
-            applyThemePreference('system');
+      function getCookie(name) {
+        try {
+          const prefix = name + '=';
+          const parts = document.cookie.split(';');
+          for (let part of parts) {
+            part = part.trim();
+            if (part.startsWith(prefix)) {
+              return decodeURIComponent(part.slice(prefix.length));
+            }
           }
-        };
-        if (typeof systemDarkMedia.addEventListener === 'function') {
-          systemDarkMedia.addEventListener('change', handleSystemThemeChange);
-        } else if (typeof systemDarkMedia.addListener === 'function') {
-          systemDarkMedia.addListener(handleSystemThemeChange);
-        }
+        } catch (_) {}
+        return null;
       }
 
-      // --- Timer Model, Cookies & LocalStorage Persistence ---
-      function getActiveTimer() {
-        let timer = state.timers.find((t) => t.id === state.activeTimerId);
-        if (!timer && state.timers.length > 0) {
-          timer = state.timers[0];
-          state.activeTimerId = timer.id;
-        }
-        return timer;
-      }
-
-      function createDefaultTimer(overrides = {}) {
-        const nowMs = Date.now();
-        const nextHour = new Date(nowMs);
-        nextHour.setMinutes(0, 0, 0);
-        nextHour.setHours(nextHour.getHours() + 1);
-
-        return {
-          id: overrides.id || generateId(),
-          eventName: overrides.eventName || 'T-ZERO // NEXT HOUR MARK',
-          startTimeMs: Number.isFinite(overrides.startTimeMs) ? overrides.startTimeMs : nowMs,
-          targetTimeMs: Number.isFinite(overrides.targetTimeMs) ? overrides.targetTimeMs : nextHour.getTime(),
-          unit: VALID_UNITS.includes(overrides.unit) ? overrides.unit : 'standard',
-          decimals: clampDecimals(overrides.decimals ?? 0),
-          createdAt: Number.isFinite(overrides.createdAt) ? overrides.createdAt : nowMs
-        };
-      }
-
-      function writeDashPrefsCookie(sortBy, customOrderIds) {
+      function saveDashboardPrefsToCookie() {
+        const payload = JSON.stringify({
+          sortBy: state.sortBy,
+          customOrder: state.customOrder,
+          dashCols: state.dashCols
+        });
+        setCookie(COOKIE_PREFS_KEY, payload, 365);
         try {
-          const cookiePayload = encodeURIComponent(JSON.stringify({
-            sortBy: VALID_SORTS.includes(sortBy) ? sortBy : 'added',
-            order: Array.isArray(customOrderIds) ? customOrderIds : []
-          }));
-          document.cookie = `${COOKIE_PREFS_KEY}=${cookiePayload}; path=/; max-age=31536000; SameSite=Lax`;
+          localStorage.setItem(COOKIE_PREFS_KEY, payload);
         } catch (_) {}
       }
 
-      function readDashPrefsCookie() {
+      function loadDashboardPrefsFromCookie() {
+        let raw = getCookie(COOKIE_PREFS_KEY);
+        if (!raw) {
+          try {
+            raw = localStorage.getItem(COOKIE_PREFS_KEY);
+          } catch (_) {}
+        }
+        if (!raw) return;
         try {
-          const cookies = document.cookie ? document.cookie.split('; ') : [];
-          const match = cookies.find((row) => row.startsWith(`${COOKIE_PREFS_KEY}=`));
-          if (!match) return null;
-          const rawVal = decodeURIComponent(match.split('=').slice(1).join('='));
-          const parsed = JSON.parse(rawVal);
-          if (!parsed || typeof parsed !== 'object') return null;
-          return {
-            sortBy: VALID_SORTS.includes(parsed.sortBy) ? parsed.sortBy : 'added',
-            order: Array.isArray(parsed.order) ? parsed.order.filter((id) => typeof id === 'string') : []
-          };
-        } catch (_) {
-          return null;
-        }
-      }
-
-      function reconcileCustomOrderIds() {
-        const existingIds = new Set(state.timers.map((t) => t.id));
-        const cleaned = state.customOrderIds.filter((id) => existingIds.has(id));
-        state.timers.forEach((t) => {
-          if (!cleaned.includes(t.id)) cleaned.push(t.id);
-        });
-        state.customOrderIds = cleaned;
-      }
-
-      function getSortedDashboardTimers() {
-        const list = [...state.timers];
-        if (state.sortBy === 'soonest') {
-          return list.sort((a, b) => a.targetTimeMs - b.targetTimeMs);
-        }
-        if (state.sortBy === 'furthest') {
-          return list.sort((a, b) => b.targetTimeMs - a.targetTimeMs);
-        }
-        if (state.sortBy === 'custom') {
-          reconcileCustomOrderIds();
-          const rankMap = new Map(state.customOrderIds.map((id, idx) => [id, idx]));
-          return list.sort((a, b) => (rankMap.get(a.id) ?? 0) - (rankMap.get(b.id) ?? 0));
-        }
-        // Default: 'added' (Date Added ascending)
-        return list.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+          const parsed = JSON.parse(raw);
+          if (parsed && VALID_SORTS.includes(parsed.sortBy)) {
+            state.sortBy = parsed.sortBy;
+          }
+          if (parsed && Array.isArray(parsed.customOrder)) {
+            state.customOrder = parsed.customOrder.filter((id) => typeof id === 'string');
+          }
+          if (parsed && parsed.dashCols !== undefined) {
+            state.dashCols = clampDashCols(parsed.dashCols);
+          }
+        } catch (_) {}
       }
 
       function saveTimersToStorage() {
-        reconcileCustomOrderIds();
-        writeDashPrefsCookie(state.sortBy, state.customOrderIds);
         try {
           const payload = {
             activeTimerId: state.activeTimerId,
-            sortBy: state.sortBy,
-            customOrderIds: state.customOrderIds,
             timers: state.timers
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -802,167 +721,689 @@
       }
 
       function loadTimersFromStorage() {
-        const cookiePrefs = readDashPrefsCookie();
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) {
-            return cookiePrefs
-              ? { activeTimerId: null, sortBy: cookiePrefs.sortBy, customOrderIds: cookiePrefs.order, timers: null }
-              : null;
-          }
+          if (!raw) return false;
           const parsed = JSON.parse(raw);
-          if (!parsed || !Array.isArray(parsed.timers) || parsed.timers.length === 0) return null;
+          if (!parsed || !Array.isArray(parsed.timers) || parsed.timers.length === 0) {
+            return false;
+          }
+          state.timers = parsed.timers
+            .filter((t) => t && Number.isFinite(Number(t.targetTimeMs)))
+            .map((t, idx) => {
+              const rawUnit = t.unit === 'standard' ? 'dynamic' : t.unit;
+              const unit = VALID_UNITS.includes(rawUnit) ? rawUnit : 'dynamic';
+              const hasCustomDp = t.dpCustomized === true || (t.unit !== 'standard' && t.unit !== 'dynamic');
+              const decimals = t.decimals !== undefined
+                ? (hasCustomDp ? clampDecimals(t.decimals) : 0)
+                : 0;
+              return {
+                id: String(t.id || generateId()),
+                eventName: String(t.eventName || `TIMER #${idx + 1}`).slice(0, 48),
+                startTimeMs: Number.isFinite(Number(t.startTimeMs)) ? Number(t.startTimeMs) : Date.now(),
+                targetTimeMs: Number(t.targetTimeMs),
+                unit,
+                decimals,
+                dpCustomized: hasCustomDp,
+                createdAt: Number.isFinite(Number(t.createdAt)) ? Number(t.createdAt) : (Date.now() + idx)
+              };
+            });
 
-          const baseTime = Date.now();
-          const sanitized = parsed.timers
-            .filter((t) => t && Number.isFinite(t.targetTimeMs))
-            .map((t, idx) => ({
-              id: typeof t.id === 'string' ? t.id : generateId(),
-              eventName: typeof t.eventName === 'string' && t.eventName.trim() ? t.eventName.trim().slice(0, 48) : 'EVENT COUNTDOWN',
-              startTimeMs: Number.isFinite(t.startTimeMs) ? t.startTimeMs : baseTime,
-              targetTimeMs: t.targetTimeMs,
-              unit: VALID_UNITS.includes(t.unit) ? t.unit : 'standard',
-              decimals: clampDecimals(t.decimals ?? 0),
-              createdAt: Number.isFinite(t.createdAt) ? t.createdAt : baseTime + idx
-            }));
+          if (state.timers.length === 0) return false;
 
-          if (sanitized.length === 0) return null;
-          const resolvedSort = cookiePrefs?.sortBy
-            || (VALID_SORTS.includes(parsed.sortBy) ? parsed.sortBy : 'added');
-          const resolvedOrder = (cookiePrefs?.order && cookiePrefs.order.length > 0)
-            ? cookiePrefs.order
-            : (Array.isArray(parsed.customOrderIds) ? parsed.customOrderIds : sanitized.map((t) => t.id));
-
-          return {
-            activeTimerId: parsed.activeTimerId,
-            sortBy: resolvedSort,
-            customOrderIds: resolvedOrder,
-            timers: sanitized
-          };
+          const activeExists = state.timers.some((t) => t.id === parsed.activeTimerId);
+          state.activeTimerId = activeExists ? parsed.activeTimerId : state.timers[0].id;
+          return true;
         } catch (_) {
-          return null;
+          return false;
         }
       }
 
-      // Generate a standalone shareable URL for a specific timer (never modifies window.location)
-      function buildShareUrlForTimer(timer) {
-        const baseUrl = window.location.href.split('?')[0].split('#')[0];
-        const params = new URLSearchParams();
-        params.set('event', timer.eventName);
-        params.set('start', String(Math.floor(timer.startTimeMs)));
-        params.set('target', String(Math.floor(timer.targetTimeMs)));
-        if (timer.unit && timer.unit !== 'standard') {
-          params.set('unit', timer.unit);
+      function reconcileCustomOrder() {
+        const validIds = new Set(state.timers.map((t) => t.id));
+        const cleaned = state.customOrder.filter((id) => validIds.has(id));
+        for (const t of state.timers) {
+          if (!cleaned.includes(t.id)) {
+            cleaned.push(t.id);
+          }
         }
-        const dp = clampDecimals(timer.decimals ?? 0);
-        if (dp > 0) {
-          params.set('dp', String(dp));
-        }
-        return `${baseUrl}?${params.toString()}`;
+        state.customOrder = cleaned;
       }
 
-      async function copyShareUrlForTimer(timer) {
-        const shareUrl = buildShareUrlForTimer(timer);
+      function getSortedTimers() {
+        reconcileCustomOrder();
+        const copy = [...state.timers];
+        if (state.sortBy === 'soonest') {
+          copy.sort((a, b) => a.targetTimeMs - b.targetTimeMs);
+        } else if (state.sortBy === 'furthest') {
+          copy.sort((a, b) => b.targetTimeMs - a.targetTimeMs);
+        } else if (state.sortBy === 'custom') {
+          const indexMap = new Map(state.customOrder.map((id, idx) => [id, idx]));
+          copy.sort((a, b) => (indexMap.get(a.id) ?? 0) - (indexMap.get(b.id) ?? 0));
+        } else {
+          // 'added': chronological creation order
+          copy.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        }
+        return copy;
+      }
+
+      function createDefaultTimer() {
+        const now = Date.now();
+        const nextHour = new Date(now);
+        nextHour.setMinutes(0, 0, 0);
+        nextHour.setHours(nextHour.getHours() + 1);
+        return {
+          id: generateId(),
+          eventName: 'NEXT HOUR MARKER',
+          startTimeMs: now,
+          targetTimeMs: nextHour.getTime(),
+          unit: 'dynamic',
+          decimals: 0,
+          dpCustomized: false,
+          createdAt: now
+        };
+      }
+
+      // =========================================================================
+      // 3. OPTIONAL AMBIENT PIPE SOUND (USER-PROVIDED LOCAL MP3)
+      // =========================================================================
+      function playPipeSound() {
+        if (!state.pipeEnabled) return;
         try {
-          await navigator.clipboard.writeText(shareUrl);
-          showToast(`Share link copied for "${timer.eventName}".`);
-        } catch (_) {
-          const tempInput = document.createElement('input');
-          tempInput.value = shareUrl;
-          document.body.appendChild(tempInput);
-          tempInput.select();
-          document.execCommand('copy');
-          document.body.removeChild(tempInput);
-          showToast(`Share link copied for "${timer.eventName}".`);
+          const audio = new Audio(PIPE_SOUND_FILE);
+          audio.volume = 0.65;
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      // =========================================================================
+      // 4. DOM REFERENCES
+      // =========================================================================
+      const elMainWorkspace = document.getElementById('main-workspace');
+      const elNavViewFocus = document.getElementById('nav-view-focus');
+      const elNavViewDashboard = document.getElementById('nav-view-dashboard');
+      const elNavTimerCount = document.getElementById('nav-timer-count');
+      const elViewFocus = document.getElementById('view-focus');
+      const elViewDashboard = document.getElementById('view-dashboard');
+
+      // Theme, Accent Swatch & Pipe Controls
+      const elBtnPipeToggle = document.getElementById('btn-pipe-toggle');
+      const elBtnThemeSystem = document.getElementById('btn-theme-system');
+      const elBtnThemeLight = document.getElementById('btn-theme-light');
+      const elBtnThemeDark = document.getElementById('btn-theme-dark');
+      const elAccentColorSwatch = document.getElementById('accent-color-swatch');
+      const elAccentColorInput = document.getElementById('accent-color-input');
+
+      // Focus View Elements
+      const elFocusTimerTabs = document.getElementById('focus-timer-tabs');
+      const elBtnFocusAddTimer = document.getElementById('btn-focus-add-timer');
+      const elFocusCountdownPanel = document.getElementById('focus-countdown-panel');
+      const elFocusEditPanel = document.getElementById('focus-edit-panel');
+      const elBtnToggleEdit = document.getElementById('btn-toggle-edit');
+      const elBtnToggleEditLabel = document.getElementById('btn-toggle-edit-label');
+      const elBtnCancelEdit = document.getElementById('btn-cancel-edit');
+      const elPrimaryDisplay = document.getElementById('primary-countdown-display');
+      const elEventTitle = document.getElementById('event-title-display');
+      const elStatusDot = document.getElementById('status-dot');
+      const elStatusText = document.getElementById('status-text');
+      const elUnitTabs = document.querySelectorAll('#view-focus [role="tab"]');
+
+      const elBtnDecMinus = document.getElementById('btn-dec-minus');
+      const elBtnDecPlus = document.getElementById('btn-dec-plus');
+      const elDecimalPlacesValue = document.getElementById('decimal-places-value');
+
+      const elProgressBar = document.getElementById('countdown-progress');
+      const elProgressPercent = document.getElementById('progress-percent-label');
+      const elStartLabel = document.getElementById('start-label');
+      const elTargetLabel = document.getElementById('target-label');
+
+      const elForm = document.getElementById('countdown-form');
+      const elEventNameInput = document.getElementById('event-name-input');
+      const elStartInput = document.getElementById('start-datetime-input');
+      const elTargetInput = document.getElementById('target-datetime-input');
+      const elPresetBtns = document.querySelectorAll('.preset-btn');
+      const elBtnShare = document.getElementById('btn-share-link');
+
+      // Dashboard View Elements
+      const elDashSortSelect = document.getElementById('dash-sort-select');
+      const elBtnDashColsMinus = document.getElementById('btn-dash-cols-minus');
+      const elBtnDashColsPlus = document.getElementById('btn-dash-cols-plus');
+      const elDashColsValue = document.getElementById('dash-cols-value');
+      const elBtnDashToggleCreate = document.getElementById('btn-dash-toggle-create');
+      const elDashCreatePanel = document.getElementById('dash-create-panel');
+      const elBtnDashCancelCreate = document.getElementById('btn-dash-cancel-create');
+      const elDashCreateForm = document.getElementById('dash-create-form');
+      const elDashNewName = document.getElementById('dash-new-name');
+      const elDashNewTarget = document.getElementById('dash-new-target');
+      const elDashNewUnit = document.getElementById('dash-new-unit');
+      const elDashboardGrid = document.getElementById('dashboard-cards-grid');
+
+      // Toast
+      const elToastContainer = document.getElementById('toast-container');
+      const elToastMessage = document.getElementById('toast-message');
+
+      // =========================================================================
+      // 5. FORMATTING & MATHEMATICAL SCALING UTILITIES
+      // =========================================================================
+      function pad2(num) {
+        return String(num).padStart(2, '0');
+      }
+
+      function pad3(num) {
+        return String(num).padStart(3, '0');
+      }
+
+      function addThousandsSeparators(bigIntVal) {
+        const isNeg = bigIntVal < 0n;
+        const digits = (isNeg ? -bigIntVal : bigIntVal).toString();
+        const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return isNeg ? `-${formatted}` : formatted;
+      }
+
+      function formatScaledDecimal(absNs, unitFactorNs, decimals) {
+        const dp = clampDecimals(decimals);
+        if (dp === 0) {
+          const whole = absNs / unitFactorNs;
+          return addThousandsSeparators(whole);
+        }
+        const scaleFactor = 10n ** BigInt(dp);
+        const scaled = (absNs * scaleFactor) / unitFactorNs;
+        const wholePart = scaled / scaleFactor;
+        const fracPart = scaled % scaleFactor;
+        return `${addThousandsSeparators(wholePart)}.${String(fracPart).padStart(dp, '0')}`;
+      }
+
+      function formatDynamicBreakdown(absNs, decimals) {
+        const dp = clampDecimals(decimals);
+        const years = absNs / NS_PER_YEAR;
+        const remAfterYears = absNs % NS_PER_YEAR;
+
+        const months = remAfterYears / NS_PER_MONTH;
+        const remAfterMonths = remAfterYears % NS_PER_MONTH;
+
+        const days = remAfterMonths / NS_PER_DAY;
+        const remAfterDays = remAfterMonths % NS_PER_DAY;
+
+        const hours = remAfterDays / NS_PER_HOUR;
+        const remAfterHours = remAfterDays % NS_PER_HOUR;
+
+        const minutes = remAfterHours / NS_PER_MINUTE;
+        const remAfterMinutes = remAfterHours % NS_PER_MINUTE;
+
+        const seconds = remAfterMinutes / NS_PER_SECOND;
+        const remAfterSeconds = remAfterMinutes % NS_PER_SECOND;
+
+        let secStr = '';
+        if (dp === 0) {
+          secStr = `${pad2(seconds)}s`;
+        } else {
+          const scaleFactor = 10n ** BigInt(dp);
+          const frac = (remAfterSeconds * scaleFactor) / NS_PER_SECOND;
+          secStr = `${pad2(seconds)}.${String(frac).padStart(dp, '0')}s`;
+        }
+
+        const segments = [];
+        let hasStarted = false;
+
+        if (years > 0n) {
+          hasStarted = true;
+          segments.push(`${years}y`);
+        }
+        if (hasStarted || months > 0n) {
+          hasStarted = true;
+          segments.push(`${months}mo`);
+        }
+        if (hasStarted || days > 0n) {
+          hasStarted = true;
+          segments.push(`${days}d`);
+        }
+        if (hasStarted || hours > 0n) {
+          hasStarted = true;
+          segments.push(`${pad2(hours)}h`);
+        }
+        if (hasStarted || minutes > 0n) {
+          hasStarted = true;
+          segments.push(`${pad2(minutes)}m`);
+        }
+        segments.push(secStr);
+
+        return segments.join(' ');
+      }
+
+      function formatNanosecondsByUnit(remainingNs, unit, decimals = 0) {
+        const isNegative = remainingNs < 0n;
+        const absNs = isNegative ? -remainingNs : remainingNs;
+        const signPrefix = isNegative ? '-' : '';
+
+        switch (unit) {
+          case 'years':
+            return `${signPrefix}${formatScaledDecimal(absNs, NS_PER_YEAR, decimals)} yr`;
+          case 'days':
+            return `${signPrefix}${formatScaledDecimal(absNs, NS_PER_DAY, decimals)} d`;
+          case 'hours':
+            return `${signPrefix}${formatScaledDecimal(absNs, NS_PER_HOUR, decimals)} hr`;
+          case 'minutes':
+            return `${signPrefix}${formatScaledDecimal(absNs, NS_PER_MINUTE, decimals)} min`;
+          case 'seconds':
+            return `${signPrefix}${formatScaledDecimal(absNs, NS_PER_SECOND, decimals)} s`;
+          case 'microseconds':
+            return `${signPrefix}${formatScaledDecimal(absNs, NS_PER_MICROSECOND, decimals)} µs`;
+          case 'nanoseconds':
+            return `${signPrefix}${addThousandsSeparators(absNs)} ns`;
+          case 'dynamic':
+          case 'standard':
+          default:
+            return `${signPrefix}${formatDynamicBreakdown(absNs, decimals)}`;
         }
       }
 
-      function parseSharedTimerFromUrl() {
-        const params = new URLSearchParams(window.location.search);
-        if (!params.has('target')) return null;
+      function computeTimerMetrics(timer, nowNs) {
+        const targetNs = BigInt(Math.round(timer.targetTimeMs)) * NS_PER_MILLISECOND;
+        const startNs = BigInt(Math.round(timer.startTimeMs)) * NS_PER_MILLISECOND;
+        const remainingNs = targetNs - nowNs;
+        const isExpired = remainingNs <= 0n;
 
-        const targetRaw = Number(params.get('target'));
-        if (!Number.isFinite(targetRaw) || targetRaw <= 0) return null;
+        const totalDurationNs = targetNs - startNs;
+        const elapsedNs = nowNs - startNs;
+        let progressPct = 100;
+        if (totalDurationNs > 0n) {
+          const ratio = Number((elapsedNs * 10_000n) / totalDurationNs) / 100;
+          progressPct = Math.min(100, Math.max(0, ratio));
+        }
 
-        const startRaw = params.has('start') ? Number(params.get('start')) : NaN;
-        const eventParam = params.get('event');
-        const unitParam = params.get('unit');
-        const dpParam = params.get('dp');
+        const formattedText = formatNanosecondsByUnit(remainingNs, timer.unit, timer.decimals);
+        return {
+          remainingNs,
+          isExpired,
+          progressPct,
+          formattedText
+        };
+      }
 
-        return createDefaultTimer({
-          eventName: eventParam && eventParam.trim() ? eventParam.trim().slice(0, 48) : 'SHARED COUNTDOWN',
-          startTimeMs: Number.isFinite(startRaw) && startRaw > 0 ? startRaw : Date.now(),
-          targetTimeMs: targetRaw,
-          unit: VALID_UNITS.includes(unitParam) ? unitParam : 'standard',
-          decimals: dpParam !== null ? clampDecimals(dpParam) : 0
+      function toDatetimeLocalString(epochMs) {
+        const d = new Date(epochMs);
+        if (Number.isNaN(d.getTime())) return '';
+        const yyyy = d.getFullYear();
+        const mm = pad2(d.getMonth() + 1);
+        const dd = pad2(d.getDate());
+        const hh = pad2(d.getHours());
+        const min = pad2(d.getMinutes());
+        const ss = pad2(d.getSeconds());
+        return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`;
+      }
+
+      function formatHumanTimestamp(epochMs) {
+        const d = new Date(epochMs);
+        if (Number.isNaN(d.getTime())) return '--';
+        return d.toLocaleString(undefined, {
+          month: 'short',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
         });
       }
 
-      // --- Precision Scaling Formatter (BigInt Nanosecond Math + Decimal Precision) ---
-      function formatScaledDecimalFromNs(absDiffNs, scaleNs, decimals) {
-        const dp = clampDecimals(decimals);
-        const whole = absDiffNs / scaleNs;
-        const intPart = formatWithCommas(whole.toString());
-        if (dp === 0) {
-          return { intPart, fracPart: '' };
+      function updateBrowserTitle() {
+        if (state.view === 'focus') {
+          const active = getActiveTimer();
+          if (active && active.eventName && active.eventName.trim()) {
+            document.title = `TimeTil - ${active.eventName.trim()}`;
+            return;
+          }
         }
-        const pow10 = 10n ** BigInt(dp);
-        const rem = absDiffNs % scaleNs;
-        const fracScaled = (rem * pow10) / scaleNs;
-        const fracPart = fracScaled.toString().padStart(dp, '0');
-        return { intPart, fracPart };
+        document.title = 'TimeTil';
       }
 
-      function formatSingleUnitParts(absDiffNs, unit, decimals) {
-        const dp = clampDecimals(decimals);
+      // =========================================================================
+      // 6. URL QUERY PARSER & CLIPBOARD SHARING
+      // =========================================================================
+      function clearUrlQueryParams() {
+        try {
+          if (window.location.search) {
+            const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash || ''}`;
+            window.history.replaceState({}, document.title, cleanUrl);
+          }
+        } catch (_) {}
+      }
 
-        if (unit === 'nanoseconds') {
-          const intPart = formatWithCommas(absDiffNs.toString());
-          const fracPart = dp > 0 ? '0'.repeat(dp) : '';
-          return { intPart, fracPart, isNanoZeroDp: dp === 0 };
+      function parseUrlQueryParams() {
+        const params = new URLSearchParams(window.location.search);
+        const targetParam = params.get('target');
+        const nameParam = params.get('name');
+        const startParam = params.get('start');
+        const unitParam = params.get('unit');
+        const dpParam = params.get('dp');
+
+        let parsedTarget = null;
+        if (targetParam) {
+          const parsedDate = Date.parse(targetParam);
+          if (!Number.isNaN(parsedDate)) {
+            parsedTarget = parsedDate;
+          } else if (/^\d+$/.test(targetParam)) {
+            parsedTarget = Number(targetParam);
+          }
         }
 
-        let scaleNs = 1_000_000_000n;
-        if (unit === 'microseconds') scaleNs = 1_000n;
-        else if (unit === 'seconds') scaleNs = 1_000_000_000n;
-        else if (unit === 'minutes') scaleNs = 60_000_000_000n;
-        else if (unit === 'hours') scaleNs = 3_600_000_000_000n;
-
-        const { intPart, fracPart } = formatScaledDecimalFromNs(absDiffNs, scaleNs, dp);
-        return { intPart, fracPart, isNanoZeroDp: false };
-      }
-
-      function renderSingleUnitHtml(absDiffNs, unit, decimals) {
-        const { intPart, fracPart } = formatSingleUnitParts(absDiffNs, unit, decimals);
-        if (!fracPart) {
-          return intPart;
+        let parsedStart = null;
+        if (startParam) {
+          const parsedStartDate = Date.parse(startParam);
+          if (!Number.isNaN(parsedStartDate)) {
+            parsedStart = parsedStartDate;
+          } else if (/^\d+$/.test(startParam)) {
+            parsedStart = Number(startParam);
+          }
         }
-        return `${intPart}<span class="text-primary">.${fracPart}</span>`;
+
+        const normalizedUnit = unitParam === 'standard' ? 'dynamic' : unitParam;
+        const validUnit = normalizedUnit && VALID_UNITS.includes(normalizedUnit) ? normalizedUnit : null;
+        const validDecimals = dpParam !== null && dpParam !== '' && !Number.isNaN(Number(dpParam))
+          ? clampDecimals(Number(dpParam))
+          : null;
+
+        return {
+          hasSharedTarget: parsedTarget !== null,
+          targetTimeMs: parsedTarget,
+          startTimeMs: parsedStart,
+          eventName: nameParam ? nameParam.trim().slice(0, 48) : null,
+          unit: validUnit,
+          decimals: validDecimals
+        };
       }
 
-      function formatCompactStandard(absDiffNs) {
-        const totalMs = Number(absDiffNs / 1_000_000n);
-        const days = Math.floor(totalMs / 86_400_000);
-        const remAfterDays = totalMs % 86_400_000;
-        const hours = Math.floor(remAfterDays / 3_600_000);
-        const remAfterHours = remAfterDays % 3_600_000;
-        const minutes = Math.floor(remAfterHours / 60_000);
-        const remAfterMinutes = remAfterHours % 60_000;
-        const seconds = Math.floor(remAfterMinutes / 1_000);
-        const millis = remAfterMinutes % 1_000;
-
-        const dayPrefix = days > 0 ? `${days}d ` : '';
-        return `${dayPrefix}${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}<span class="text-primary">.${pad3(millis)}</span>`;
+      function buildShareUrlForTimer(timer) {
+        const url = new URL(window.location.origin + window.location.pathname);
+        url.searchParams.set('target', new Date(timer.targetTimeMs).toISOString());
+        url.searchParams.set('start', new Date(timer.startTimeMs).toISOString());
+        url.searchParams.set('name', timer.eventName);
+        url.searchParams.set('unit', timer.unit);
+        if (timer.unit !== 'nanoseconds') {
+          url.searchParams.set('dp', String(clampDecimals(timer.decimals)));
+        }
+        return url.toString();
       }
 
-      // --- UI Synchronization ---
-      function updateGlobalCounts() {
-        const count = state.timers.length;
-        elTimerCountBadge.textContent = `${count} ${count === 1 ? 'TIMER' : 'TIMERS'}`;
-        elNavDashCount.textContent = String(count);
+      let toastTimeoutId = null;
+      function showToast(message) {
+        elToastMessage.textContent = message;
+        elToastContainer.classList.remove('hidden');
+        if (toastTimeoutId) clearTimeout(toastTimeoutId);
+        toastTimeoutId = setTimeout(() => {
+          elToastContainer.classList.add('hidden');
+        }, 2800);
       }
 
-      function switchWorkspaceView(viewName) {
+      function copyToClipboard(text, successMsg) {
+        try {
+          const textArea = document.createElement('textarea');
+          textArea.value = text;
+          textArea.style.position = 'fixed';
+          textArea.style.left = '-9999px';
+          textArea.style.top = '0';
+          document.body.appendChild(textArea);
+          textArea.focus();
+          textArea.select();
+          const copied = document.execCommand('copy');
+          document.body.removeChild(textArea);
+          if (copied) {
+            showToast(successMsg);
+            return;
+          }
+        } catch (_) {}
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(successMsg);
+          }).catch(() => {
+            showToast('Unable to copy automatically.');
+          });
+        }
+      }
+
+      // =========================================================================
+      // 7. THEME MANAGEMENT (SYSTEM / LIGHT / DARK) & ACCENT COLOR PICKER
+      // =========================================================================
+      const systemDarkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+      function resolveEffectiveTheme(preference) {
+        if (preference === 'light' || preference === 'dark') {
+          return preference;
+        }
+        return systemDarkMediaQuery.matches ? 'dark' : 'light';
+      }
+
+      function hexToOklchComponents(hex) {
+        const clean = (hex || '').replace('#', '');
+        if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+
+        const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        const r = srgbToLinear(parseInt(clean.slice(0, 2), 16) / 255);
+        const g = srgbToLinear(parseInt(clean.slice(2, 4), 16) / 255);
+        const b = srgbToLinear(parseInt(clean.slice(4, 6), 16) / 255);
+
+        const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+        const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+        const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+
+        const l_ = Math.cbrt(l);
+        const m_ = Math.cbrt(m);
+        const s_ = Math.cbrt(s);
+
+        const L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_;
+        const a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
+        const bLab = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
+
+        const C = Math.sqrt(a * a + bLab * bLab);
+        let H = (Math.atan2(bLab, a) * 180) / Math.PI;
+        if (H < 0) H += 360;
+
+        return { L, C, H };
+      }
+
+      function applyAccentColor(hexColor, persist = true) {
+        const isValid = /^#[0-9a-fA-F]{6}$/.test(hexColor || '');
+        if (!isValid) {
+          state.accentColor = null;
+          document.documentElement.style.removeProperty('--p');
+          document.documentElement.style.removeProperty('--pc');
+          if (elAccentColorSwatch) {
+            elAccentColorSwatch.style.removeProperty('background-color');
+          }
+          if (elAccentColorInput) {
+            elAccentColorInput.value = resolveEffectiveTheme(state.themePreference) === 'dark' ? '#646ee4' : '#491eff';
+          }
+          if (persist) {
+            try {
+              localStorage.removeItem(ACCENT_STORAGE_KEY);
+            } catch (_) {}
+          }
+          return;
+        }
+
+        const validHex = hexColor.toLowerCase();
+        state.accentColor = validHex;
+
+        if (elAccentColorSwatch) {
+          elAccentColorSwatch.style.backgroundColor = validHex;
+        }
+        if (elAccentColorInput && elAccentColorInput.value !== validHex) {
+          elAccentColorInput.value = validHex;
+        }
+
+        const oklch = hexToOklchComponents(validHex);
+        if (oklch) {
+          document.documentElement.style.setProperty('--p', `${oklch.L.toFixed(4)} ${oklch.C.toFixed(4)} ${oklch.H.toFixed(2)}`);
+          document.documentElement.style.setProperty('--pc', oklch.L > 0.66 ? '0.16 0.01 260' : '0.98 0 0');
+        }
+
+        if (persist) {
+          try {
+            localStorage.setItem(ACCENT_STORAGE_KEY, validHex);
+          } catch (_) {}
+        }
+      }
+
+      function applyTheme(preference, persist = true) {
+        const normalized = ['system', 'light', 'dark'].includes(preference) ? preference : 'system';
+        state.themePreference = normalized;
+        const effectiveTheme = resolveEffectiveTheme(normalized);
+        document.documentElement.setAttribute('data-theme', effectiveTheme);
+
+        if (!state.accentColor && elAccentColorInput) {
+          elAccentColorInput.value = effectiveTheme === 'dark' ? '#646ee4' : '#491eff';
+        }
+
+        const map = [
+          { btn: elBtnThemeSystem, mode: 'system' },
+          { btn: elBtnThemeLight, mode: 'light' },
+          { btn: elBtnThemeDark, mode: 'dark' }
+        ];
+        map.forEach(({ btn, mode }) => {
+          if (mode === normalized) {
+            btn.classList.add('btn-primary');
+            btn.classList.remove('btn-ghost');
+          } else {
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-ghost');
+          }
+        });
+
+        if (persist) {
+          try {
+            localStorage.setItem(THEME_STORAGE_KEY, normalized);
+          } catch (_) {}
+        }
+      }
+
+      systemDarkMediaQuery.addEventListener('change', () => {
+        if (state.themePreference === 'system') {
+          applyTheme('system', false);
+        }
+      });
+
+      function updatePipeToggleUI() {
+        if (!elBtnPipeToggle) return;
+        if (state.pipeEnabled) {
+          elBtnPipeToggle.classList.remove('opacity-35', 'grayscale', 'border-transparent');
+          elBtnPipeToggle.classList.add('opacity-90', 'bg-base-300', 'border-base-content/15');
+          elBtnPipeToggle.title = 'Pipe: On';
+          elBtnPipeToggle.setAttribute('aria-pressed', 'true');
+        } else {
+          elBtnPipeToggle.classList.add('opacity-35', 'grayscale', 'border-transparent');
+          elBtnPipeToggle.classList.remove('opacity-90', 'bg-base-300', 'border-base-content/15');
+          elBtnPipeToggle.title = 'Pipe: Off';
+          elBtnPipeToggle.setAttribute('aria-pressed', 'false');
+        }
+      }
+
+      // =========================================================================
+      // 8. TIMER CRUD OPERATIONS
+      // =========================================================================
+      function getActiveTimer() {
+        return state.timers.find((t) => t.id === state.activeTimerId) || state.timers[0] || null;
+      }
+
+      function setFocusEditMode(editing) {
+        state.isEditingFocus = Boolean(editing);
+
+        if (state.isEditingFocus) {
+          const timer = getActiveTimer();
+          if (timer) {
+            elEventNameInput.value = timer.eventName;
+            elStartInput.value = toDatetimeLocalString(timer.startTimeMs);
+            elTargetInput.value = toDatetimeLocalString(timer.targetTimeMs);
+          }
+          elFocusCountdownPanel.classList.add('hidden');
+          elFocusCountdownPanel.classList.remove('flex');
+          elFocusEditPanel.classList.remove('hidden');
+          elFocusEditPanel.classList.add('flex');
+
+          elBtnToggleEdit.classList.add('btn-active');
+          elBtnToggleEdit.title = 'Close Editor';
+          if (elBtnToggleEditLabel) elBtnToggleEditLabel.textContent = 'Close';
+        } else {
+          elFocusEditPanel.classList.add('hidden');
+          elFocusEditPanel.classList.remove('flex');
+          elFocusCountdownPanel.classList.remove('hidden');
+          elFocusCountdownPanel.classList.add('flex');
+
+          elBtnToggleEdit.classList.remove('btn-active');
+          elBtnToggleEdit.title = 'Edit Timer';
+          if (elBtnToggleEditLabel) elBtnToggleEditLabel.textContent = 'Edit';
+        }
+      }
+
+      function addNewTimer({ eventName, startTimeMs, targetTimeMs, unit = 'dynamic', decimals = null }, switchToFocus = false, openEdit = false) {
+        const now = Date.now();
+        const normalizedUnit = unit === 'standard' ? 'dynamic' : unit;
+        const validUnit = VALID_UNITS.includes(normalizedUnit) ? normalizedUnit : 'dynamic';
+        const resolvedDecimals = decimals !== null ? clampDecimals(decimals) : 0;
+        const newTimer = {
+          id: generateId(),
+          eventName: (eventName && eventName.trim()) ? eventName.trim().slice(0, 48) : `TIMER #${state.timers.length + 1}`,
+          startTimeMs: Number.isFinite(startTimeMs) ? startTimeMs : now,
+          targetTimeMs: Number.isFinite(targetTimeMs) ? targetTimeMs : now + 600_000,
+          unit: validUnit,
+          decimals: resolvedDecimals,
+          dpCustomized: decimals !== null,
+          createdAt: now
+        };
+        state.timers.push(newTimer);
+        state.customOrder.push(newTimer.id);
+        state.activeTimerId = newTimer.id;
+        saveTimersToStorage();
+        saveDashboardPrefsToCookie();
+        renderAllWorkspaceUI();
+
+        if (switchToFocus) {
+          switchWorkspaceView('focus', openEdit);
+        } else if (openEdit) {
+          setFocusEditMode(true);
+        }
+        return newTimer;
+      }
+
+      function deleteTimerById(id) {
+        if (state.timers.length <= 1) {
+          showToast('At least one active timer must remain.');
+          return;
+        }
+        const idx = state.timers.findIndex((t) => t.id === id);
+        if (idx === -1) return;
+
+        state.timers.splice(idx, 1);
+        state.customOrder = state.customOrder.filter((cid) => cid !== id);
+
+        if (state.activeTimerId === id) {
+          const sortedRemaining = getSortedTimers();
+          state.activeTimerId = sortedRemaining[0].id;
+        }
+
+        saveTimersToStorage();
+        saveDashboardPrefsToCookie();
+        renderAllWorkspaceUI();
+        showToast('Timer removed.');
+      }
+
+      function selectActiveTimer(id, switchToFocus = false, openEdit = false) {
+        const found = state.timers.find((t) => t.id === id);
+        if (!found) return;
+        state.activeTimerId = found.id;
+        saveTimersToStorage();
+        setFocusEditMode(openEdit);
+        renderFocusViewStatic();
+        if (switchToFocus) {
+          switchWorkspaceView('focus', openEdit);
+        }
+      }
+
+      // =========================================================================
+      // 9. WORKSPACE VIEW & UI SYNCHRONIZATION
+      // =========================================================================
+      function switchWorkspaceView(viewName, openEdit = false) {
         state.view = viewName === 'dashboard' ? 'dashboard' : 'focus';
 
         if (state.view === 'focus') {
@@ -970,62 +1411,135 @@
           elViewFocus.classList.add('flex');
           elViewDashboard.classList.add('hidden');
           elViewDashboard.classList.remove('flex');
-          elNavFocus.classList.add('btn-primary');
-          elNavFocus.classList.remove('btn-ghost');
-          elNavDashboard.classList.remove('btn-primary');
-          elNavDashboard.classList.add('btn-ghost');
-          syncFocusViewFromActiveTimer();
+
+          elMainWorkspace.classList.remove('max-w-7xl');
+          elMainWorkspace.classList.add('justify-start', 'max-w-5xl');
+
+          elNavViewFocus.classList.add('btn-primary');
+          elNavViewFocus.classList.remove('btn-ghost');
+          elNavViewDashboard.classList.remove('btn-primary');
+          elNavViewDashboard.classList.add('btn-ghost');
+
+          setFocusEditMode(openEdit);
+          renderFocusViewStatic();
         } else {
-          elViewFocus.classList.add('hidden');
-          elViewFocus.classList.remove('flex');
+          setFocusEditMode(false);
           elViewDashboard.classList.remove('hidden');
           elViewDashboard.classList.add('flex');
-          elNavDashboard.classList.add('btn-primary');
-          elNavDashboard.classList.remove('btn-ghost');
-          elNavFocus.classList.remove('btn-primary');
-          elNavFocus.classList.add('btn-ghost');
-          updateDocumentTitle(null);
+          elViewFocus.classList.add('hidden');
+          elViewFocus.classList.remove('flex');
+
+          elMainWorkspace.classList.remove('justify-center');
+          elMainWorkspace.classList.add('justify-start');
+
+          elNavViewDashboard.classList.add('btn-primary');
+          elNavViewDashboard.classList.remove('btn-ghost');
+          elNavViewFocus.classList.remove('btn-primary');
+          elNavViewFocus.classList.add('btn-ghost');
+
+          applyDashboardColsUI();
           buildDashboardGrid();
+        }
+
+        updateBrowserTitle();
+      }
+
+      function applyDashboardColsUI() {
+        const cols = clampDashCols(state.dashCols);
+        state.dashCols = cols;
+        if (elDashColsValue) elDashColsValue.textContent = String(cols);
+        if (elBtnDashColsMinus) elBtnDashColsMinus.disabled = cols <= MIN_DASH_COLS;
+        if (elBtnDashColsPlus) elBtnDashColsPlus.disabled = cols >= MAX_DASH_COLS;
+
+        if (state.view === 'dashboard') {
+          if (cols >= 3) {
+            elMainWorkspace.classList.remove('max-w-5xl');
+            elMainWorkspace.classList.add('max-w-7xl');
+          } else {
+            elMainWorkspace.classList.remove('max-w-7xl');
+            elMainWorkspace.classList.add('max-w-5xl');
+          }
+        }
+
+        if (elDashboardGrid) {
+          elDashboardGrid.classList.remove('md:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4');
+          if (cols === 2) {
+            elDashboardGrid.classList.add('md:grid-cols-2');
+          } else if (cols === 3) {
+            elDashboardGrid.classList.add('md:grid-cols-2', 'lg:grid-cols-3');
+          } else if (cols === 4) {
+            elDashboardGrid.classList.add('md:grid-cols-2', 'lg:grid-cols-4');
+          }
         }
       }
 
-      function renderFocusTimerPills() {
-        elFocusTimerPills.innerHTML = '';
-        const orderedTimers = getSortedDashboardTimers();
-        const canDelete = orderedTimers.length > 1;
+      function renderFocusViewStatic() {
+        const timer = getActiveTimer();
+        if (!timer) return;
 
+        elNavTimerCount.textContent = String(state.timers.length);
+        elEventTitle.textContent = timer.eventName;
+        elStartLabel.textContent = `START: ${formatHumanTimestamp(timer.startTimeMs)}`;
+        elTargetLabel.textContent = `TARGET: ${formatHumanTimestamp(timer.targetTimeMs)}`;
+
+        updateBrowserTitle();
+
+        elEventNameInput.value = timer.eventName;
+        elStartInput.value = toDatetimeLocalString(timer.startTimeMs);
+        elTargetInput.value = toDatetimeLocalString(timer.targetTimeMs);
+
+        elUnitTabs.forEach((tab) => {
+          if (tab.dataset.unit === timer.unit) {
+            tab.classList.add('tab-active');
+          } else {
+            tab.classList.remove('tab-active');
+          }
+        });
+
+        const isNanoseconds = timer.unit === 'nanoseconds';
+        if (isNanoseconds) {
+          elDecimalPlacesValue.textContent = 'Exact';
+          elBtnDecMinus.disabled = true;
+          elBtnDecPlus.disabled = true;
+        } else {
+          const dp = clampDecimals(timer.decimals);
+          elDecimalPlacesValue.textContent = `${dp} dp`;
+          elBtnDecMinus.disabled = dp <= MIN_DECIMALS;
+          elBtnDecPlus.disabled = dp >= MAX_DECIMALS;
+        }
+
+        // Render Focus Timer Switcher Pills in the exact Dashboard sort order
+        const orderedTimers = getSortedTimers();
+        const canDelete = state.timers.length > 1;
+        elFocusTimerTabs.innerHTML = '';
         orderedTimers.forEach((t, idx) => {
-          const isActive = t.id === state.activeTimerId;
-          const tabWrap = document.createElement('div');
-          tabWrap.className = `btn btn-xs font-mono max-w-[220px] sm:max-w-[260px] flex-nowrap items-center justify-between gap-1.5 overflow-hidden ${
-            isActive ? 'btn-primary' : 'btn-ghost border border-base-300 opacity-75 hover:opacity-100'
-          } ${canDelete ? 'pr-1' : ''}`;
-          tabWrap.title = t.eventName;
-          tabWrap.setAttribute('role', 'button');
-          tabWrap.tabIndex = 0;
+          const isSelected = t.id === timer.id;
+          const pill = document.createElement('div');
+          pill.className = `inline-flex items-center rounded-xl shrink-0 transition-all ${
+            isSelected
+              ? 'bg-primary text-primary-content shadow-sm'
+              : 'bg-base-300/70 hover:bg-base-300 text-base-content/80'
+          }`;
 
-          const labelGroup = document.createElement('div');
-          labelGroup.className = 'flex items-center gap-1.5 min-w-0 flex-1';
-
-          const idxSpan = document.createElement('span');
-          idxSpan.className = 'opacity-65 shrink-0';
-          idxSpan.textContent = `#${idx + 1}`;
-
-          const nameSpan = document.createElement('span');
-          nameSpan.className = 'truncate min-w-0';
-          nameSpan.textContent = t.eventName;
-
-          labelGroup.appendChild(idxSpan);
-          labelGroup.appendChild(nameSpan);
-          tabWrap.appendChild(labelGroup);
+          const selectBtn = document.createElement('button');
+          selectBtn.type = 'button';
+          selectBtn.className = `px-2.5 py-1 font-mono text-xs flex items-center gap-1.5 ${
+            canDelete ? 'pr-1.5' : ''
+          }`;
+          selectBtn.innerHTML = `
+            <span class="opacity-65">#${idx + 1}</span>
+            <span class="max-w-[130px] truncate font-semibold">${escapeHtml(t.eventName)}</span>
+          `;
+          selectBtn.addEventListener('click', () => selectActiveTimer(t.id, false, false));
+          pill.appendChild(selectBtn);
 
           if (canDelete) {
             const closeBtn = document.createElement('button');
             closeBtn.type = 'button';
-            closeBtn.className = `shrink-0 rounded px-1 py-0.5 text-[10px] leading-none transition-colors ${
-              isActive
-                ? 'hover:bg-primary-content/20 text-primary-content/85 hover:text-primary-content'
-                : 'hover:bg-error/15 text-base-content/50 hover:text-error'
+            closeBtn.className = `pr-2 pl-1 py-1 text-[10px] font-mono leading-none transition-opacity ${
+              isSelected
+                ? 'opacity-75 hover:opacity-100 text-primary-content'
+                : 'opacity-45 hover:opacity-100 hover:text-error'
             }`;
             closeBtn.title = `Remove "${t.eventName}"`;
             closeBtn.setAttribute('aria-label', `Remove ${t.eventName}`);
@@ -1034,774 +1548,617 @@
               e.stopPropagation();
               deleteTimerById(t.id);
             });
-            tabWrap.appendChild(closeBtn);
+            pill.appendChild(closeBtn);
           }
 
-          tabWrap.addEventListener('click', () => {
-            state.activeTimerId = t.id;
-            saveTimersToStorage();
-            syncFocusViewFromActiveTimer();
-          });
-
-          tabWrap.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              state.activeTimerId = t.id;
-              saveTimersToStorage();
-              syncFocusViewFromActiveTimer();
-            }
-          });
-
-          elFocusTimerPills.appendChild(tabWrap);
+          elFocusTimerTabs.appendChild(pill);
         });
       }
 
-      function updateFocusPrecisionControls(timer) {
-        const dp = clampDecimals(timer.decimals ?? 0);
-        elFocusDpVal.textContent = String(dp);
-        elBtnFocusDpDec.disabled = dp <= MIN_DECIMALS;
-        elBtnFocusDpInc.disabled = dp >= MAX_DECIMALS;
-
-        if (timer.unit === 'standard') {
-          elFocusDpControl.classList.add('hidden');
-          elFocusDpControl.classList.remove('flex');
-        } else {
-          elFocusDpControl.classList.remove('hidden');
-          elFocusDpControl.classList.add('flex');
-        }
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
       }
 
-      function syncFocusViewFromActiveTimer() {
-        const timer = getActiveTimer();
-        if (!timer) return;
+      // =========================================================================
+      // 10. DASHBOARD GRID BUILDER & DRAG-AND-DROP REORDERING
+      // =========================================================================
+      const dashboardCardRefs = new Map();
 
-        updateDocumentTitle(timer);
-        updateGlobalCounts();
-        renderFocusTimerPills();
-
-        elEventInput.value = timer.eventName;
-        elEventTitle.textContent = timer.eventName;
-        elStartInput.value = toLocalDateTimeInputValue(timer.startTimeMs);
-        elTargetInput.value = toLocalDateTimeInputValue(timer.targetTimeMs);
-        elStartIso.textContent = `START: ${formatReadableTimestamp(timer.startTimeMs)}`;
-        elTargetIso.textContent = `TARGET: ${formatReadableTimestamp(timer.targetTimeMs)}`;
-
-        elUnitTabs.forEach((tab) => {
-          const isMatch = tab.dataset.unit === timer.unit;
-          tab.classList.toggle('tab-active', isMatch);
-          tab.setAttribute('aria-selected', String(isMatch));
-        });
-
-        if (timer.unit === 'standard') {
-          elDisplayStandard.classList.remove('hidden');
-          elDisplaySingle.classList.add('hidden');
-          elDisplaySingle.classList.remove('flex');
-        } else {
-          elDisplayStandard.classList.add('hidden');
-          elDisplaySingle.classList.remove('hidden');
-          elDisplaySingle.classList.add('flex');
-          elSingleLabel.textContent = `${UNIT_META[timer.unit].label} REMAINING`;
-        }
-
-        updateFocusPrecisionControls(timer);
-      }
-
-      // --- Dashboard Builder & Card Management ---
-      function reorderCustomTimers(sourceId, targetId) {
+      function handleReorderTimers(sourceId, targetId) {
         if (!sourceId || !targetId || sourceId === targetId) return;
-        reconcileCustomOrderIds();
-        const fromIdx = state.customOrderIds.indexOf(sourceId);
-        const toIdx = state.customOrderIds.indexOf(targetId);
+
+        const currentOrderedIds = getSortedTimers().map((t) => t.id);
+        const fromIdx = currentOrderedIds.indexOf(sourceId);
+        const toIdx = currentOrderedIds.indexOf(targetId);
         if (fromIdx === -1 || toIdx === -1) return;
 
-        const [moved] = state.customOrderIds.splice(fromIdx, 1);
-        state.customOrderIds.splice(toIdx, 0, moved);
-        saveTimersToStorage();
-        buildDashboardGrid();
+        currentOrderedIds.splice(fromIdx, 1);
+        currentOrderedIds.splice(toIdx, 0, sourceId);
+
+        state.customOrder = currentOrderedIds;
+        state.sortBy = 'custom';
+        elDashSortSelect.value = 'custom';
+
+        saveDashboardPrefsToCookie();
+        renderAllWorkspaceUI();
+        showToast('Saved custom timer order.');
       }
 
       function buildDashboardGrid() {
+        elNavTimerCount.textContent = String(state.timers.length);
+        elDashSortSelect.value = state.sortBy;
+        applyDashboardColsUI();
+        dashboardCardRefs.clear();
         elDashboardGrid.innerHTML = '';
-        dashboardCardDomMap.clear();
 
-        if (elDashSortSelect) {
-          elDashSortSelect.value = state.sortBy;
-        }
+        const sortedTimers = getSortedTimers();
 
-        const isCustomSort = state.sortBy === 'custom';
-        const sortedTimers = getSortedDashboardTimers();
+        sortedTimers.forEach((timer, idx) => {
+          const isActive = timer.id === state.activeTimerId;
+          const isNano = timer.unit === 'nanoseconds';
+          const dpText = isNano ? 'Exact' : `${clampDecimals(timer.decimals)}dp`;
 
-        sortedTimers.forEach((timer, sortedIdx) => {
           const card = document.createElement('article');
-          card.className = 'card bg-base-200 border border-base-300 shadow-lg hover:border-primary/40 transition-all';
           card.dataset.timerId = timer.id;
-
-          const dp = clampDecimals(timer.decimals ?? 0);
-
-          const unitPillsHtml = VALID_UNITS.map((u) => {
-            const activeClass = timer.unit === u ? 'btn-primary' : 'btn-ghost opacity-70';
-            return `<button type="button" data-card-unit="${u}" class="card-unit-btn join-item btn btn-xs font-mono text-[10px] px-2 ${activeClass}">${UNIT_META[u].short}</button>`;
-          }).join('');
-
-          const grabHandleHtml = isCustomSort
-            ? `<button type="button" data-role="drag-handle" class="drag-handle btn btn-xs btn-ghost px-1.5 opacity-60 hover:opacity-100 shrink-0" title="Drag to reorder" aria-label="Drag to reorder timer">
-                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="5.5" cy="3.5" r="1.25"/><circle cx="10.5" cy="3.5" r="1.25"/>
-                  <circle cx="5.5" cy="8" r="1.25"/><circle cx="10.5" cy="8" r="1.25"/>
-                  <circle cx="5.5" cy="12.5" r="1.25"/><circle cx="10.5" cy="12.5" r="1.25"/>
-                </svg>
-              </button>`
-            : '';
+          card.className = `card bg-base-200 border ${
+            isActive ? 'border-primary/50 shadow-xl' : 'border-base-content/10 shadow-md'
+          } rounded-2xl transition-all duration-150`;
 
           card.innerHTML = `
-            <div class="card-body p-4 sm:p-5 gap-3.5 justify-between">
-              <!-- Top Row: Grab Handle (Custom Sort) + Polarity + Event Name + Actions -->
-              <div class="flex items-start justify-between gap-2 border-b border-base-300 pb-2.5">
-                <div class="flex items-start gap-1.5 min-w-0 flex-1">
-                  ${grabHandleHtml}
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2 mb-1">
-                      <span data-role="polarity" class="badge badge-primary badge-xs font-mono font-bold uppercase tracking-wider py-2 px-1.5">T-MINUS</span>
-                      <span class="font-mono text-[10px] opacity-50 tabular-nums">#${sortedIdx + 1}</span>
-                    </div>
-                    <h3 class="font-bold text-sm sm:text-base truncate" title="${timer.eventName.replace(/"/g, '&quot;')}">${timer.eventName}</h3>
-                  </div>
+            <div class="card-body p-5 gap-4">
+              <!-- Card Top Row: Drag Handle + Index + Status + Actions -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    data-action="drag-handle"
+                    class="cursor-grab active:cursor-grabbing text-base-content/40 hover:text-primary px-1 py-0.5 rounded select-none font-mono text-sm leading-none shrink-0"
+                    title="Drag card to reorder"
+                    aria-label="Drag to reorder"
+                  >⋮⋮</button>
+                  <span data-role="status-dot" class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                  <h2 class="font-bold text-base sm:text-lg truncate" title="${escapeHtml(timer.eventName)}">
+                    <span class="font-mono text-xs opacity-50 mr-1">#${idx + 1}</span>${escapeHtml(timer.eventName)}
+                  </h2>
                 </div>
+
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-action="focus" class="btn btn-xs btn-ghost border border-base-300 font-mono text-[10px] uppercase" title="Open in Focus View">Focus</button>
-                  <button type="button" data-action="share" class="btn btn-xs btn-ghost border border-base-300 font-mono text-[10px] uppercase" title="Copy shareable link for this timer">Link</button>
-                  ${state.timers.length > 1 ? `<button type="button" data-action="delete" class="btn btn-xs btn-ghost text-error font-mono text-[10px] px-1.5" title="Remove timer">✕</button>` : ''}
+                  <button
+                    type="button"
+                    data-action="focus"
+                    class="btn btn-xs btn-primary font-mono text-[11px]"
+                    title="Open in Focus View"
+                  >
+                    Focus
+                  </button>
+                  <button
+                    type="button"
+                    data-action="share"
+                    class="btn btn-xs btn-ghost border border-base-content/15 font-mono text-[11px]"
+                    title="Copy Share Link"
+                  >
+                    Share
+                  </button>
+                  <button
+                    type="button"
+                    data-action="delete"
+                    class="btn btn-xs btn-ghost text-error hover:bg-error/15 font-mono text-[11px] ${state.timers.length <= 1 ? 'btn-disabled opacity-30' : ''}"
+                    title="Delete Timer"
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
 
-              <!-- Live Telemetry Readout -->
-              <div class="bg-base-100 border border-base-300 rounded-xl px-3.5 py-4 text-center overflow-x-auto">
-                <div data-role="readout-main" class="font-mono font-extrabold text-xl sm:text-2xl lg:text-[26px] tracking-tight tabular-nums whitespace-nowrap">
-                  00:00:00.000
+              <!-- Live Readout Box -->
+              <div class="w-full py-3.5 px-3 rounded-xl bg-base-300/75 border border-base-content/5 overflow-x-auto">
+                <div
+                  data-role="readout"
+                  class="font-mono tabular-readout font-bold text-xl sm:text-2xl text-primary whitespace-nowrap"
+                >
+                  --
                 </div>
               </div>
 
-              <!-- Per-Card Unit Switcher & Decimal Stepper -->
+              <!-- Scale Selector & Decimal Precision Controls -->
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="join bg-base-100 border border-base-300 rounded-lg p-0.5 flex-wrap">
-                  ${unitPillsHtml}
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-mono uppercase opacity-60">Unit:</span>
+                  <select
+                    data-role="unit-select"
+                    class="select select-bordered select-xs bg-base-100 font-mono text-xs min-h-0 h-6 pl-2 pr-6"
+                    aria-label="Select timer scale"
+                  >
+                    <option value="dynamic" ${timer.unit === 'dynamic' ? 'selected' : ''}>DYN</option>
+                    <option value="years" ${timer.unit === 'years' ? 'selected' : ''}>YR</option>
+                    <option value="days" ${timer.unit === 'days' ? 'selected' : ''}>DAY</option>
+                    <option value="hours" ${timer.unit === 'hours' ? 'selected' : ''}>HR</option>
+                    <option value="minutes" ${timer.unit === 'minutes' ? 'selected' : ''}>MIN</option>
+                    <option value="seconds" ${timer.unit === 'seconds' ? 'selected' : ''}>SEC</option>
+                    <option value="microseconds" ${timer.unit === 'microseconds' ? 'selected' : ''}>µs</option>
+                    <option value="nanoseconds" ${timer.unit === 'nanoseconds' ? 'selected' : ''}>ns</option>
+                  </select>
                 </div>
 
-                <!-- Decimal Places Stepper (visible for non-standard units) -->
-                <div data-role="dp-box" class="${timer.unit === 'standard' ? 'hidden' : 'flex'} items-center gap-1 bg-base-100 border border-base-300 rounded-lg px-1.5 py-0.5">
-                  <button type="button" data-action="dp-dec" class="btn btn-ghost btn-xs font-mono text-[10px] px-1 h-5 min-h-0" title="Decrease decimals" ${dp <= MIN_DECIMALS ? 'disabled' : ''}>−</button>
-                  <span data-role="dp-val" class="font-mono text-[10px] tabular-nums opacity-80 px-1">${dp}dp</span>
-                  <button type="button" data-action="dp-inc" class="btn btn-ghost btn-xs font-mono text-[10px] px-1 h-5 min-h-0" title="Increase decimals" ${dp >= MAX_DECIMALS ? 'disabled' : ''}>+</button>
+                <div class="flex items-center gap-1 bg-base-300/80 px-2 py-0.5 rounded-lg border border-base-content/10">
+                  <button
+                    type="button"
+                    data-action="dec-minus"
+                    class="btn btn-xs btn-ghost px-1.5 min-h-0 h-5 font-mono"
+                    ${isNano || timer.decimals <= MIN_DECIMALS ? 'disabled' : ''}
+                  >−</button>
+                  <span data-role="dp-label" class="font-mono text-[11px] font-semibold px-1 min-w-[2.6rem] text-center">
+                    ${dpText}
+                  </span>
+                  <button
+                    type="button"
+                    data-action="dec-plus"
+                    class="btn btn-xs btn-ghost px-1.5 min-h-0 h-5 font-mono"
+                    ${isNano || timer.decimals >= MAX_DECIMALS ? 'disabled' : ''}
+                  >+</button>
                 </div>
               </div>
 
-              <!-- Compact Progress Bar & Target Footer -->
-              <div class="space-y-1.5 pt-1">
-                <div class="flex justify-between items-center font-mono text-[10px] opacity-65 tabular-nums">
-                  <span class="truncate">TGT: ${formatReadableTimestamp(timer.targetTimeMs)}</span>
-                  <span data-role="pct" class="font-semibold shrink-0 ml-2">0.0%</span>
+              <!-- Progress Bar & Target Footer -->
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between text-[11px] font-mono opacity-65">
+                  <span data-role="pct-label">0.00% ELAPSED</span>
+                  <span>TARGET: ${formatHumanTimestamp(timer.targetTimeMs)}</span>
                 </div>
-                <div class="w-full h-1.5 bg-base-300 rounded-full overflow-hidden">
-                  <div data-role="bar" class="progress-fill h-full w-full bg-primary rounded-full" style="transform: scaleX(0);"></div>
-                </div>
+                <progress
+                  data-role="progress"
+                  class="progress progress-primary w-full h-1.5 rounded-full"
+                  value="0"
+                  max="100"
+                ></progress>
               </div>
             </div>
           `;
 
-          const dpBoxEl = card.querySelector('[data-role="dp-box"]');
-          const dpValEl = card.querySelector('[data-role="dp-val"]');
-          const btnDpDec = card.querySelector('[data-action="dp-dec"]');
-          const btnDpInc = card.querySelector('[data-action="dp-inc"]');
+          // Drag-and-Drop Reordering via Grab Handle
+          const elDragHandle = card.querySelector('[data-action="drag-handle"]');
+          elDragHandle.addEventListener('pointerdown', () => {
+            card.setAttribute('draggable', 'true');
+          });
+          elDragHandle.addEventListener('pointerup', () => {
+            card.removeAttribute('draggable');
+          });
 
-          function syncCardDpUi() {
-            const currentDp = clampDecimals(timer.decimals ?? 0);
-            dpValEl.textContent = `${currentDp}dp`;
-            btnDpDec.disabled = currentDp <= MIN_DECIMALS;
-            btnDpInc.disabled = currentDp >= MAX_DECIMALS;
-            if (timer.unit === 'standard') {
-              dpBoxEl.classList.add('hidden');
-              dpBoxEl.classList.remove('flex');
-            } else {
-              dpBoxEl.classList.remove('hidden');
-              dpBoxEl.classList.add('flex');
+          card.addEventListener('dragstart', (e) => {
+            state.draggedTimerId = timer.id;
+            card.classList.add('dash-card-dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', timer.id);
             }
-          }
-
-          btnDpDec.addEventListener('click', () => {
-            timer.decimals = clampDecimals((timer.decimals ?? 0) - 1);
-            saveTimersToStorage();
-            syncCardDpUi();
           });
 
-          btnDpInc.addEventListener('click', () => {
-            timer.decimals = clampDecimals((timer.decimals ?? 0) + 1);
-            saveTimersToStorage();
-            syncCardDpUi();
+          card.addEventListener('dragend', () => {
+            state.draggedTimerId = null;
+            card.removeAttribute('draggable');
+            card.classList.remove('dash-card-dragging');
+            document.querySelectorAll('.dash-card-drop-target').forEach((el) => {
+              el.classList.remove('dash-card-drop-target');
+            });
           });
 
-          // Bind Card Actions
+          card.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (state.draggedTimerId && state.draggedTimerId !== timer.id) {
+              card.classList.add('dash-card-drop-target');
+            }
+          });
+
+          card.addEventListener('dragleave', () => {
+            card.classList.remove('dash-card-drop-target');
+          });
+
+          card.addEventListener('drop', (e) => {
+            e.preventDefault();
+            card.classList.remove('dash-card-drop-target');
+            const sourceId = state.draggedTimerId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+            handleReorderTimers(sourceId, timer.id);
+          });
+
+          // Card Event Listeners
           card.querySelector('[data-action="focus"]').addEventListener('click', () => {
-            state.activeTimerId = timer.id;
-            saveTimersToStorage();
-            switchWorkspaceView('focus');
+            selectActiveTimer(timer.id, true, false);
           });
 
           card.querySelector('[data-action="share"]').addEventListener('click', () => {
-            copyShareUrlForTimer(timer);
+            copyToClipboard(buildShareUrlForTimer(timer), `Copied link for "${timer.eventName}"!`);
           });
 
-          const delBtn = card.querySelector('[data-action="delete"]');
-          if (delBtn) {
-            delBtn.addEventListener('click', () => {
-              deleteTimerById(timer.id);
-            });
-          }
+          card.querySelector('[data-action="delete"]').addEventListener('click', () => {
+            deleteTimerById(timer.id);
+          });
 
-          card.querySelectorAll('.card-unit-btn').forEach((uBtn) => {
-            uBtn.addEventListener('click', () => {
-              timer.unit = uBtn.dataset.cardUnit;
+          const elUnitSelect = card.querySelector('[data-role="unit-select"]');
+          elUnitSelect.addEventListener('change', (e) => {
+            const newUnit = e.target.value;
+            if (VALID_UNITS.includes(newUnit)) {
+              timer.unit = newUnit;
+              if (!timer.dpCustomized) {
+                timer.decimals = 0;
+              }
               saveTimersToStorage();
-              card.querySelectorAll('.card-unit-btn').forEach((b) => {
-                if (b.dataset.cardUnit === timer.unit) {
-                  b.classList.add('btn-primary');
-                  b.classList.remove('btn-ghost', 'opacity-70');
-                } else {
-                  b.classList.remove('btn-primary');
-                  b.classList.add('btn-ghost', 'opacity-70');
-                }
-              });
-              syncCardDpUi();
-            });
+              buildDashboardGrid();
+            }
           });
 
-          // Drag-and-Drop Reordering (only active when Sort is set to Custom Order)
-          if (isCustomSort) {
-            const handleEl = card.querySelector('[data-role="drag-handle"]');
-            if (handleEl) {
-              handleEl.addEventListener('pointerdown', () => {
-                card.setAttribute('draggable', 'true');
-              });
-              handleEl.addEventListener('pointerup', () => {
-                if (!draggedTimerId) card.removeAttribute('draggable');
-              });
-            }
+          card.querySelector('[data-action="dec-minus"]').addEventListener('click', () => {
+            if (timer.unit === 'nanoseconds') return;
+            timer.decimals = clampDecimals(timer.decimals - 1);
+            timer.dpCustomized = true;
+            saveTimersToStorage();
+            buildDashboardGrid();
+          });
 
-            card.addEventListener('dragstart', (e) => {
-              draggedTimerId = timer.id;
-              card.classList.add('card-dragging');
-              if (e.dataTransfer) {
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', timer.id);
-              }
-            });
-
-            card.addEventListener('dragend', () => {
-              draggedTimerId = null;
-              card.removeAttribute('draggable');
-              card.classList.remove('card-dragging');
-              elDashboardGrid.querySelectorAll('.card-drop-target').forEach((el) => {
-                el.classList.remove('card-drop-target');
-              });
-            });
-
-            card.addEventListener('dragover', (e) => {
-              if (!draggedTimerId || draggedTimerId === timer.id) return;
-              e.preventDefault();
-              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-              card.classList.add('card-drop-target');
-            });
-
-            card.addEventListener('dragleave', () => {
-              card.classList.remove('card-drop-target');
-            });
-
-            card.addEventListener('drop', (e) => {
-              e.preventDefault();
-              card.classList.remove('card-drop-target');
-              const sourceId = draggedTimerId || (e.dataTransfer ? e.dataTransfer.getData('text/plain') : null);
-              if (sourceId && sourceId !== timer.id) {
-                reorderCustomTimers(sourceId, timer.id);
-              }
-            });
-          }
+          card.querySelector('[data-action="dec-plus"]').addEventListener('click', () => {
+            if (timer.unit === 'nanoseconds') return;
+            timer.decimals = clampDecimals(timer.decimals + 1);
+            timer.dpCustomized = true;
+            saveTimersToStorage();
+            buildDashboardGrid();
+          });
 
           elDashboardGrid.appendChild(card);
 
-          dashboardCardDomMap.set(timer.id, {
-            polarityEl: card.querySelector('[data-role="polarity"]'),
-            readoutMainEl: card.querySelector('[data-role="readout-main"]'),
-            pctEl: card.querySelector('[data-role="pct"]'),
-            barEl: card.querySelector('[data-role="bar"]')
+          dashboardCardRefs.set(timer.id, {
+            timer,
+            elStatusDot: card.querySelector('[data-role="status-dot"]'),
+            elReadout: card.querySelector('[data-role="readout"]'),
+            elPctLabel: card.querySelector('[data-role="pct-label"]'),
+            elProgress: card.querySelector('[data-role="progress"]')
           });
         });
       }
 
-      // --- Timer CRUD Operations ---
-      function addNewTimer(customData = {}, switchToFocus = false) {
-        const nextIndex = state.timers.length + 1;
-        const newTimer = createDefaultTimer({
-          eventName: customData.eventName || `TIMER #${nextIndex} // T-ZERO`,
-          startTimeMs: customData.startTimeMs,
-          targetTimeMs: customData.targetTimeMs,
-          unit: customData.unit || 'standard',
-          decimals: customData.decimals ?? 0
-        });
-
-        state.timers.push(newTimer);
-        state.customOrderIds.push(newTimer.id);
-        state.activeTimerId = newTimer.id;
-        saveTimersToStorage();
-        updateGlobalCounts();
-
-        if (switchToFocus || state.view === 'focus') {
-          switchWorkspaceView('focus');
-        } else {
+      function renderAllWorkspaceUI() {
+        elNavTimerCount.textContent = String(state.timers.length);
+        renderFocusViewStatic();
+        if (state.view === 'dashboard') {
           buildDashboardGrid();
         }
-        showToast(`Created "${newTimer.eventName}".`);
       }
 
-      function deleteTimerById(id) {
-        if (state.timers.length <= 1) {
-          showToast('At least one timer must remain active.', true);
-          return;
-        }
-        const orderedBeforeDelete = getSortedDashboardTimers();
-        const orderedIdx = orderedBeforeDelete.findIndex((t) => t.id === id);
-        const idx = state.timers.findIndex((t) => t.id === id);
-        if (idx === -1) return;
-        const removed = state.timers[idx];
-        state.timers.splice(idx, 1);
-        state.customOrderIds = state.customOrderIds.filter((itemId) => itemId !== id);
-
-        if (state.activeTimerId === id) {
-          const remainingOrdered = getSortedDashboardTimers();
-          const fallback = remainingOrdered[Math.max(0, orderedIdx - 1)] || remainingOrdered[0];
-          state.activeTimerId = fallback.id;
-        }
-
-        saveTimersToStorage();
-        updateGlobalCounts();
-
-        if (state.view === 'focus') {
-          syncFocusViewFromActiveTimer();
-        } else {
-          buildDashboardGrid();
-        }
-        showToast(`Removed "${removed.eventName}".`);
-      }
-
-      function applyPresetToFocusedTimer(presetKey) {
-        const timer = getActiveTimer();
-        if (!timer) return;
-
-        const nowMs = Date.now();
-        let targetMs = nowMs;
-
-        if (presetKey === '10s') targetMs = nowMs + 10_000;
-        else if (presetKey === '1m') targetMs = nowMs + 60_000;
-        else if (presetKey === '10m') targetMs = nowMs + 600_000;
-        else if (presetKey === '1h') targetMs = nowMs + 3_600_000;
-        else if (presetKey === '24h') targetMs = nowMs + 86_400_000;
-
-        timer.startTimeMs = nowMs;
-        timer.targetTimeMs = targetMs;
-        saveTimersToStorage();
-        syncFocusViewFromActiveTimer();
-      }
-
-      // --- High-Frequency Render Loop (60+ FPS) ---
-      function computeTimerMetrics(timer, nowNs, nowMsFloat) {
-        const targetNs = BigInt(Math.round(timer.targetTimeMs)) * 1_000_000n;
-        const diffNs = targetNs - nowNs;
-        const isElapsed = diffNs <= 0n;
-        const absDiffNs = isElapsed ? -diffNs : diffNs;
-
-        const totalDurationMs = timer.targetTimeMs - timer.startTimeMs;
-        let progressRatio = 0;
-        if (totalDurationMs <= 0) {
-          progressRatio = nowMsFloat >= timer.targetTimeMs ? 1 : 0;
-        } else {
-          const elapsedMs = nowMsFloat - timer.startTimeMs;
-          progressRatio = Math.min(1, Math.max(0, elapsedMs / totalDurationMs));
-        }
-
-        return { isElapsed, absDiffNs, progressRatio };
-      }
-
-      function renderFocusFrame(timer, metrics) {
-        const { isElapsed, absDiffNs, progressRatio } = metrics;
-
-        if (isElapsed) {
-          if (elPolarityBadge.textContent !== 'T-PLUS // ELAPSED') {
-            elPolarityBadge.textContent = 'T-PLUS // ELAPSED';
-            elPolarityBadge.classList.remove('badge-primary');
-            elPolarityBadge.classList.add('badge-accent');
-            elStatusDot.classList.remove('bg-success');
-            elStatusDot.classList.add('bg-accent');
-          }
-        } else {
-          if (elPolarityBadge.textContent !== 'T-MINUS') {
-            elPolarityBadge.textContent = 'T-MINUS';
-            elPolarityBadge.classList.add('badge-primary');
-            elPolarityBadge.classList.remove('badge-accent');
-            elStatusDot.classList.add('bg-success');
-            elStatusDot.classList.remove('bg-accent');
-          }
-        }
-
-        if (timer.unit === 'standard') {
-          const totalMs = Number(absDiffNs / 1_000_000n);
-          const days = Math.floor(totalMs / 86_400_000);
-          const remAfterDays = totalMs % 86_400_000;
-          const hours = Math.floor(remAfterDays / 3_600_000);
-          const remAfterHours = remAfterDays % 3_600_000;
-          const minutes = Math.floor(remAfterHours / 60_000);
-          const remAfterMinutes = remAfterHours % 60_000;
-          const seconds = Math.floor(remAfterMinutes / 1_000);
-          const millis = remAfterMinutes % 1_000;
-
-          elStdDays.textContent = days >= 100 ? formatWithCommas(String(days)) : pad2(days);
-          elStdHours.textContent = pad2(hours);
-          elStdMinutes.textContent = pad2(minutes);
-          elStdSeconds.textContent = pad2(seconds);
-          elStdMillis.textContent = pad3(millis);
-        } else {
-          elSingleReadout.innerHTML = renderSingleUnitHtml(absDiffNs, timer.unit, timer.decimals);
-        }
-
-        elProgressPercent.textContent = `${(progressRatio * 100).toFixed(2)}% ELAPSED`;
-        elProgressBar.style.transform = `scaleX(${progressRatio.toFixed(6)})`;
-      }
-
-      function renderDashboardFrame(nowNs, nowMsFloat) {
-        state.timers.forEach((timer) => {
-          const dom = dashboardCardDomMap.get(timer.id);
-          if (!dom) return;
-
-          const { isElapsed, absDiffNs, progressRatio } = computeTimerMetrics(timer, nowNs, nowMsFloat);
-
-          if (isElapsed) {
-            if (dom.polarityEl.textContent !== 'T-PLUS') {
-              dom.polarityEl.textContent = 'T-PLUS';
-              dom.polarityEl.classList.remove('badge-primary');
-              dom.polarityEl.classList.add('badge-accent');
-            }
-          } else {
-            if (dom.polarityEl.textContent !== 'T-MINUS') {
-              dom.polarityEl.textContent = 'T-MINUS';
-              dom.polarityEl.classList.add('badge-primary');
-              dom.polarityEl.classList.remove('badge-accent');
-            }
-          }
-
-          if (timer.unit === 'standard') {
-            dom.readoutMainEl.innerHTML = formatCompactStandard(absDiffNs);
-          } else {
-            dom.readoutMainEl.innerHTML = renderSingleUnitHtml(absDiffNs, timer.unit, timer.decimals);
-          }
-
-          dom.pctEl.textContent = `${(progressRatio * 100).toFixed(1)}%`;
-          dom.barEl.style.transform = `scaleX(${progressRatio.toFixed(5)})`;
-        });
-      }
-
-      function tick(nowPerf) {
-        const frameDeltaMs = nowPerf - state.lastFramePerf;
-        state.lastFramePerf = nowPerf;
-
-        // Quantize to 100µs (100,000ns) buckets and advance intra-quantum phase via non-aliasing prime stride
-        const rawPerfNs = BigInt(Math.floor(nowPerf * 1_000_000));
-        const quantumIndex = rawPerfNs / 100_000n;
-
-        if (quantumIndex !== state.lastQuantumIndex) {
-          state.lastQuantumIndex = quantumIndex;
-          state.subQuantumNs = (state.subQuantumNs + 37_917) % 100_000;
-        } else {
-          const stepNs = Math.max(1, Math.round(frameDeltaMs * 1_000_000));
-          state.subQuantumNs = (state.subQuantumNs + stepNs + 1_337) % 100_000;
-        }
-
-        const nowNs = ORIGIN_NS + (quantumIndex * 100_000n) + BigInt(state.subQuantumNs);
-        const nowMsFloat = performance.timeOrigin + nowPerf;
+      // =========================================================================
+      // 11. 60FPS ANIMATION ENGINE
+      // =========================================================================
+      function renderTick() {
+        const nowNs = getNowNanosecondsBigInt();
 
         if (state.view === 'focus') {
           const activeTimer = getActiveTimer();
           if (activeTimer) {
-            const metrics = computeTimerMetrics(activeTimer, nowNs, nowMsFloat);
-            renderFocusFrame(activeTimer, metrics);
+            const { isExpired, progressPct, formattedText } = computeTimerMetrics(activeTimer, nowNs);
+
+            if (isExpired) {
+              elStatusDot.classList.remove('bg-success');
+              elStatusDot.classList.add('bg-error');
+              elStatusText.textContent = 'TARGET REACHED (ELAPSED)';
+              elPrimaryDisplay.classList.remove('text-primary');
+              elPrimaryDisplay.classList.add('text-error');
+            } else {
+              elStatusDot.classList.remove('bg-error');
+              elStatusDot.classList.add('bg-success');
+              elStatusText.textContent = 'LIVE TELEMETRY';
+              elPrimaryDisplay.classList.remove('text-error');
+              elPrimaryDisplay.classList.add('text-primary');
+            }
+
+            if (!state.isEditingFocus) {
+              elPrimaryDisplay.textContent = formattedText;
+              elProgressBar.value = progressPct;
+              elProgressPercent.textContent = `${progressPct.toFixed(2)}% ELAPSED`;
+            }
           }
         } else {
-          renderDashboardFrame(nowNs, nowMsFloat);
+          dashboardCardRefs.forEach((ref) => {
+            const { isExpired, progressPct, formattedText } = computeTimerMetrics(ref.timer, nowNs);
+            ref.elReadout.textContent = formattedText;
+            ref.elProgress.value = progressPct;
+            ref.elPctLabel.textContent = `${progressPct.toFixed(2)}% ELAPSED`;
+
+            if (isExpired) {
+              ref.elStatusDot.classList.remove('bg-success');
+              ref.elStatusDot.classList.add('bg-error');
+              ref.elReadout.classList.remove('text-primary');
+              ref.elReadout.classList.add('text-error');
+            } else {
+              ref.elStatusDot.classList.remove('bg-error');
+              ref.elStatusDot.classList.add('bg-success');
+              ref.elReadout.classList.remove('text-error');
+              ref.elReadout.classList.add('text-primary');
+            }
+          });
         }
 
-        // Update FPS & UTC Clock ~once per second
-        state.frameCount++;
-        if (nowPerf - state.lastFpsTime >= 1000) {
-          const fps = Math.round((state.frameCount * 1000) / (nowPerf - state.lastFpsTime));
-          elFpsCounter.textContent = `FPS: ${fps}`;
-          state.frameCount = 0;
-          state.lastFpsTime = nowPerf;
-        }
-
-        const utcSec = Math.floor(nowMsFloat / 1000);
-        if (utcSec !== state.lastUtcSecond) {
-          state.lastUtcSecond = utcSec;
-          const d = new Date(nowMsFloat);
-          elClockUtc.textContent = `UTC ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`;
-        }
-
-        requestAnimationFrame(tick);
+        state.animationFrameId = requestAnimationFrame(renderTick);
       }
 
-      // --- Event Listeners ---
-      elThemeButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          applyThemePreference(btn.dataset.themeOpt);
+      // =========================================================================
+      // 12. EVENT LISTENERS & INITIALIZATION
+      // =========================================================================
+      // Top Navigation Switcher
+      elNavViewFocus.addEventListener('click', () => switchWorkspaceView('focus', false));
+      elNavViewDashboard.addEventListener('click', () => switchWorkspaceView('dashboard', false));
+
+      // Pipe Sound Toggle
+      if (elBtnPipeToggle) {
+        elBtnPipeToggle.addEventListener('click', () => {
+          state.pipeEnabled = !state.pipeEnabled;
+          updatePipeToggleUI();
+          if (state.pipeEnabled) {
+            playPipeSound();
+          }
+        });
+      }
+
+      // Theme Controls & Accent Color Swatch
+      if (elAccentColorInput) {
+        elAccentColorInput.addEventListener('input', (e) => applyAccentColor(e.target.value, true));
+      }
+      if (elAccentColorSwatch) {
+        elAccentColorSwatch.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          applyAccentColor(null, true);
+          showToast('Reset accent color to theme default.');
+        });
+      }
+      elBtnThemeSystem.addEventListener('click', () => applyTheme('system', true));
+      elBtnThemeLight.addEventListener('click', () => applyTheme('light', true));
+      elBtnThemeDark.addEventListener('click', () => applyTheme('dark', true));
+
+      // Focus View Unit Tabs
+      elUnitTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const timer = getActiveTimer();
+          if (!timer) return;
+          const selectedUnit = tab.dataset.unit;
+          if (VALID_UNITS.includes(selectedUnit)) {
+            timer.unit = selectedUnit;
+            if (!timer.dpCustomized) {
+              timer.decimals = 0;
+            }
+            saveTimersToStorage();
+            renderFocusViewStatic();
+          }
         });
       });
 
-      // --- Inconspicuous Random Metal Pipe Drop Engine (./metal-pipe-clang.mp3) ---
-      const PIPE_MAX_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes max
-      const PIPE_SOUND_SRC = './metal-pipe-clang.mp3';
-      let pipeEnabled = false;
-      let pipeTimerId = null;
+      // Focus View Decimal Stepper
+      elBtnDecMinus.addEventListener('click', () => {
+        const timer = getActiveTimer();
+        if (!timer || timer.unit === 'nanoseconds') return;
+        timer.decimals = clampDecimals(timer.decimals - 1);
+        timer.dpCustomized = true;
+        saveTimersToStorage();
+        renderFocusViewStatic();
+      });
 
-      function playDroppingPipeSound() {
-        try {
-          const audio = new Audio(PIPE_SOUND_SRC);
-          audio.volume = 0.85;
-          audio.play().catch(() => {});
-        } catch (_) {}
-      }
+      elBtnDecPlus.addEventListener('click', () => {
+        const timer = getActiveTimer();
+        if (!timer || timer.unit === 'nanoseconds') return;
+        timer.decimals = clampDecimals(timer.decimals + 1);
+        timer.dpCustomized = true;
+        saveTimersToStorage();
+        renderFocusViewStatic();
+      });
 
-      function scheduleNextPipeDrop() {
-        if (!pipeEnabled) return;
-        if (pipeTimerId) clearTimeout(pipeTimerId);
-        // Random delay between 5 seconds and 15 minutes
-        const delayMs = Math.floor(5000 + Math.random() * (PIPE_MAX_INTERVAL_MS - 5000));
-        pipeTimerId = setTimeout(() => {
-          if (!pipeEnabled) return;
-          playDroppingPipeSound();
-          scheduleNextPipeDrop();
-        }, delayMs);
-      }
-
-      elPipeToggle.addEventListener('click', () => {
-        pipeEnabled = !pipeEnabled;
-        elPipeToggle.setAttribute('aria-pressed', String(pipeEnabled));
-        elPipeToggle.title = pipeEnabled ? 'Ambient Pipe: On' : 'Ambient Pipe: Off';
-        if (pipeEnabled) {
-          elPipeToggle.classList.remove('opacity-35', 'border-transparent');
-          elPipeToggle.classList.add('opacity-90', 'bg-primary/15', 'border-primary/40');
-          elPipeIcon.classList.remove('grayscale');
-          scheduleNextPipeDrop();
-        } else {
-          if (pipeTimerId) {
-            clearTimeout(pipeTimerId);
-            pipeTimerId = null;
-          }
-          elPipeToggle.classList.remove('opacity-90', 'bg-primary/15', 'border-primary/40');
-          elPipeToggle.classList.add('opacity-35', 'border-transparent');
-          elPipeIcon.classList.add('grayscale');
+      // Focus View Edit Toggle & Cancel
+      elBtnToggleEdit.addEventListener('click', () => {
+        setFocusEditMode(!state.isEditingFocus);
+        if (state.isEditingFocus) {
+          elEventNameInput.focus();
         }
       });
 
-      elNavFocus.addEventListener('click', () => switchWorkspaceView('focus'));
-      elNavDashboard.addEventListener('click', () => switchWorkspaceView('dashboard'));
-
-      elBtnFocusNewTimer.addEventListener('click', () => {
-        addNewTimer({}, true);
+      elBtnCancelEdit.addEventListener('click', () => {
+        setFocusEditMode(false);
       });
 
-      // Focus Decimal Precision Steppers
-      elBtnFocusDpDec.addEventListener('click', () => {
-        const timer = getActiveTimer();
-        if (!timer) return;
-        timer.decimals = clampDecimals((timer.decimals ?? 0) - 1);
-        saveTimersToStorage();
-        updateFocusPrecisionControls(timer);
-      });
-
-      elBtnFocusDpInc.addEventListener('click', () => {
-        const timer = getActiveTimer();
-        if (!timer) return;
-        timer.decimals = clampDecimals((timer.decimals ?? 0) + 1);
-        saveTimersToStorage();
-        updateFocusPrecisionControls(timer);
-      });
-
-      // Focus Form Submit
+      // Focus View Form Submission
       elForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const timer = getActiveTimer();
         if (!timer) return;
 
-        const parsedStart = new Date(elStartInput.value).getTime();
-        const parsedTarget = new Date(elTargetInput.value).getTime();
-        if (!Number.isFinite(parsedStart) || !Number.isFinite(parsedTarget)) {
-          showToast('Please enter valid Start and Target dates.', true);
+        const targetParsed = Date.parse(elTargetInput.value);
+        if (Number.isNaN(targetParsed)) {
+          showToast('Please enter a valid target date and time.');
           return;
         }
 
-        const cleanName = elEventInput.value.trim();
-        timer.eventName = cleanName ? cleanName.slice(0, 48) : 'EVENT COUNTDOWN';
-        timer.startTimeMs = parsedStart;
-        timer.targetTimeMs = parsedTarget;
+        const startParsed = elStartInput.value ? Date.parse(elStartInput.value) : Date.now();
+        timer.startTimeMs = Number.isNaN(startParsed) ? Date.now() : startParsed;
+        timer.targetTimeMs = targetParsed;
+        timer.eventName = elEventNameInput.value.trim() || 'EVENT COUNTDOWN';
 
         saveTimersToStorage();
-        syncFocusViewFromActiveTimer();
-        showToast('Timer updated.');
+        setFocusEditMode(false);
+        renderAllWorkspaceUI();
+        playPipeSound();
+        showToast('Timer saved.');
       });
 
-      elBtnSetStartNow.addEventListener('click', () => {
-        const timer = getActiveTimer();
-        if (!timer) return;
-        timer.startTimeMs = Date.now();
-        saveTimersToStorage();
-        syncFocusViewFromActiveTimer();
-      });
-
-      elBtnCopyLink.addEventListener('click', () => {
-        const timer = getActiveTimer();
-        if (timer) copyShareUrlForTimer(timer);
-      });
-
-      elUnitTabs.forEach((tab) => {
-        tab.addEventListener('click', () => {
-          const timer = getActiveTimer();
-          if (!timer) return;
-          timer.unit = tab.dataset.unit;
-          saveTimersToStorage();
-          syncFocusViewFromActiveTimer();
-        });
-      });
-
+      // Focus View Quick Offset Presets
       elPresetBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
-          applyPresetToFocusedTimer(btn.dataset.preset);
+          const timer = getActiveTimer();
+          if (!timer) return;
+          const offsetSeconds = Number(btn.dataset.offsetSec || 60);
+          const now = Date.now();
+          const typedName = elEventNameInput.value.trim();
+          if (typedName) {
+            timer.eventName = typedName;
+          }
+          timer.startTimeMs = now;
+          timer.targetTimeMs = now + offsetSeconds * 1000;
+          saveTimersToStorage();
+          setFocusEditMode(false);
+          renderAllWorkspaceUI();
+          playPipeSound();
+          showToast(`Timer set to +${offsetSeconds >= 3600 ? (offsetSeconds / 3600) + 'h' : offsetSeconds >= 60 ? (offsetSeconds / 60) + 'm' : offsetSeconds + 's'}.`);
         });
       });
 
-      // Dashboard Create & Sort Events
-      if (elDashSortSelect) {
-        elDashSortSelect.addEventListener('change', (e) => {
-          const nextSort = VALID_SORTS.includes(e.target.value) ? e.target.value : 'added';
-          state.sortBy = nextSort;
-          if (nextSort === 'custom') {
-            reconcileCustomOrderIds();
-          }
-          saveTimersToStorage();
-          buildDashboardGrid();
-        });
-      }
+      // Share Active Timer Link
+      elBtnShare.addEventListener('click', () => {
+        const timer = getActiveTimer();
+        if (!timer) return;
+        copyToClipboard(buildShareUrlForTimer(timer), 'Shareable link copied to clipboard!');
+      });
 
-      elBtnDashToggleCreate.addEventListener('click', () => {
-        const isHidden = elDashCreateForm.classList.contains('hidden');
-        if (isHidden) {
-          const nowMs = Date.now();
-          elDashNewName.value = `TIMER #${state.timers.length + 1} // T-ZERO`;
-          elDashNewStart.value = toLocalDateTimeInputValue(nowMs);
-          elDashNewTarget.value = toLocalDateTimeInputValue(nowMs + 3_600_000);
-          elDashCreateForm.classList.remove('hidden');
-          elDashCreateForm.classList.add('grid');
-          elDashNewName.focus();
-        } else {
-          elDashCreateForm.classList.add('hidden');
-          elDashCreateForm.classList.remove('grid');
+      // Add New Timer from Focus Bar (Opens Edit View by Default)
+      elBtnFocusAddTimer.addEventListener('click', () => {
+        const now = Date.now();
+        addNewTimer({
+          eventName: `EVENT #${state.timers.length + 1}`,
+          startTimeMs: now,
+          targetTimeMs: now + 15 * 60 * 1000,
+          unit: 'dynamic'
+        }, true, true);
+        elEventNameInput.focus();
+        elEventNameInput.select();
+        showToast('Created new timer.');
+      });
+
+      // Dashboard Sort Selector (Persists to Cookie)
+      elDashSortSelect.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (VALID_SORTS.includes(val)) {
+          state.sortBy = val;
+          saveDashboardPrefsToCookie();
+          renderAllWorkspaceUI();
         }
       });
 
+      // Dashboard Column Stepper (Persists to Cookie)
+      if (elBtnDashColsMinus) {
+        elBtnDashColsMinus.addEventListener('click', () => {
+          state.dashCols = clampDashCols(state.dashCols - 1);
+          saveDashboardPrefsToCookie();
+          applyDashboardColsUI();
+        });
+      }
+
+      if (elBtnDashColsPlus) {
+        elBtnDashColsPlus.addEventListener('click', () => {
+          state.dashCols = clampDashCols(state.dashCols + 1);
+          saveDashboardPrefsToCookie();
+          applyDashboardColsUI();
+        });
+      }
+
+      // Dashboard Add New Timer Button (Creates timer and opens Focus Edit View)
+      elBtnDashToggleCreate.addEventListener('click', () => {
+        const now = Date.now();
+        addNewTimer({
+          eventName: `EVENT #${state.timers.length + 1}`,
+          startTimeMs: now,
+          targetTimeMs: now + 15 * 60 * 1000,
+          unit: 'dynamic'
+        }, true, true);
+        elEventNameInput.focus();
+        elEventNameInput.select();
+        showToast('Created new timer.');
+      });
+
       elBtnDashCancelCreate.addEventListener('click', () => {
-        elDashCreateForm.classList.add('hidden');
-        elDashCreateForm.classList.remove('grid');
+        elDashCreatePanel.classList.add('hidden');
       });
 
       elDashCreateForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        const startMs = new Date(elDashNewStart.value).getTime();
-        const targetMs = new Date(elDashNewTarget.value).getTime();
-        if (!Number.isFinite(startMs) || !Number.isFinite(targetMs)) {
-          showToast('Please enter valid Start and Target dates.', true);
+        const targetParsed = Date.parse(elDashNewTarget.value);
+        if (Number.isNaN(targetParsed)) {
+          showToast('Please select a valid target timestamp.');
           return;
         }
-        const cleanName = elDashNewName.value.trim();
+        const unit = VALID_UNITS.includes(elDashNewUnit.value) ? elDashNewUnit.value : 'dynamic';
         addNewTimer({
-          eventName: cleanName ? cleanName.slice(0, 48) : `TIMER #${state.timers.length + 1} // T-ZERO`,
-          startTimeMs: startMs,
-          targetTimeMs: targetMs
-        }, false);
-
-        elDashCreateForm.classList.add('hidden');
-        elDashCreateForm.classList.remove('grid');
+          eventName: elDashNewName.value.trim() || `EVENT #${state.timers.length + 1}`,
+          startTimeMs: Date.now(),
+          targetTimeMs: targetParsed,
+          unit
+        }, true, false);
+        elDashCreatePanel.classList.add('hidden');
+        playPipeSound();
+        showToast('New timer added!');
       });
 
-      // --- Initialization ---
       function init() {
-        // 1. Resolve Theme Preference (URL override -> saved localStorage -> default 'system')
-        const urlParams = new URLSearchParams(window.location.search);
-        const urlTheme = urlParams.get('theme');
-        let savedThemePref = null;
+        // 1. Restore Theme & Accent Color Preferences
+        let savedTheme = 'system';
+        let savedAccent = null;
         try {
-          savedThemePref = localStorage.getItem(THEME_STORAGE_KEY);
+          const t = localStorage.getItem(THEME_STORAGE_KEY);
+          if (t === 'light' || t === 'dark' || t === 'system') savedTheme = t;
+          const a = localStorage.getItem(ACCENT_STORAGE_KEY);
+          if (a && /^#[0-9a-fA-F]{6}$/.test(a)) savedAccent = a;
         } catch (_) {}
+        applyTheme(savedTheme, false);
+        applyAccentColor(savedAccent, false);
+        updatePipeToggleUI();
 
-        if (urlTheme === 'light' || urlTheme === 'dark' || urlTheme === 'system') {
-          applyThemePreference(urlTheme);
-        } else if (savedThemePref === 'light' || savedThemePref === 'dark' || savedThemePref === 'system') {
-          applyThemePreference(savedThemePref);
-        } else {
-          applyThemePreference('system');
+        // 2. Restore Dashboard Sort, Custom Order & Column Count from Cookie
+        loadDashboardPrefsFromCookie();
+
+        // 3. Load Saved Timers (or create default)
+        const hasLoaded = loadTimersFromStorage();
+        if (!hasLoaded) {
+          const def = createDefaultTimer();
+          state.timers = [def];
+          state.activeTimerId = def.id;
         }
+        reconcileCustomOrder();
 
-        // 2. Load Timers & Dashboard Sort Preferences from Cookie / localStorage
-        const stored = loadTimersFromStorage();
-        if (stored && stored.timers) {
-          state.timers = stored.timers;
-          state.activeTimerId = stored.activeTimerId;
-          state.sortBy = stored.sortBy || 'added';
-          state.customOrderIds = stored.customOrderIds || stored.timers.map((t) => t.id);
-        } else {
-          const initialTimer = createDefaultTimer();
-          state.timers = [initialTimer];
-          state.activeTimerId = initialTimer.id;
-          state.sortBy = stored?.sortBy || 'added';
-          state.customOrderIds = [initialTimer.id];
-        }
-        reconcileCustomOrderIds();
-
-        // 3. Check if a shared timer link was opened via query parameters
-        const sharedTimer = parseSharedTimerFromUrl();
-        if (sharedTimer) {
+        // 4. Handle Share Link Query Parameters & Clear URL Params Afterward
+        const urlOverrides = parseUrlQueryParams();
+        if (urlOverrides.hasSharedTarget) {
           const existingMatch = state.timers.find(
-            (t) => t.eventName === sharedTimer.eventName && Math.abs(t.targetTimeMs - sharedTimer.targetTimeMs) < 1000
+            (t) =>
+              t.targetTimeMs === urlOverrides.targetTimeMs &&
+              t.eventName === (urlOverrides.eventName || t.eventName)
           );
+
           if (existingMatch) {
-            existingMatch.unit = sharedTimer.unit;
-            existingMatch.decimals = sharedTimer.decimals;
             state.activeTimerId = existingMatch.id;
+            if (urlOverrides.unit) existingMatch.unit = urlOverrides.unit;
+            if (urlOverrides.decimals !== null) {
+              existingMatch.decimals = urlOverrides.decimals;
+              existingMatch.dpCustomized = true;
+            }
+            saveTimersToStorage();
           } else {
-            state.timers.push(sharedTimer);
-            state.customOrderIds.push(sharedTimer.id);
-            state.activeTimerId = sharedTimer.id;
+            addNewTimer({
+              eventName: urlOverrides.eventName || 'SHARED COUNTDOWN',
+              startTimeMs: urlOverrides.startTimeMs ?? Date.now(),
+              targetTimeMs: urlOverrides.targetTimeMs,
+              unit: urlOverrides.unit || 'dynamic',
+              decimals: urlOverrides.decimals
+            }, false, false);
           }
-          saveTimersToStorage();
+          clearUrlQueryParams();
+        } else if (window.location.search) {
+          clearUrlQueryParams();
         }
 
-        // 4. Display Local Timezone
-        try {
-          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-          if (tz) elLocalTz.textContent = `TZ: ${tz.toUpperCase()}`;
-        } catch (_) {}
+        // 5. Default to Dashboard View on reload when multiple timers exist (unless opening a shared link)
+        const initialView = (!urlOverrides.hasSharedTarget && state.timers.length > 1)
+          ? 'dashboard'
+          : 'focus';
 
-        // 5. Render Initial View (default to Dashboard if >1 timer exists and no shared link was opened) & Start 60+ FPS Loop
-        updateGlobalCounts();
-        if (!sharedTimer && state.timers.length > 1) {
-          switchWorkspaceView('dashboard');
-        } else {
-          switchWorkspaceView('focus');
-        }
-        requestAnimationFrame(tick);
+        saveTimersToStorage();
+        saveDashboardPrefsToCookie();
+        switchWorkspaceView(initialView, false);
+        state.animationFrameId = requestAnimationFrame(renderTick);
       }
 
       init();
