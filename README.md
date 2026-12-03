@@ -1,4 +1,4 @@
-# TimeUntil — High-Resolution Multi-Timer Telemetry Dashboard
+# TimeTil — High-Resolution Multi-Timer Telemetry Dashboard
 
 A zero-build, single-file web application for tracking real-time countdowns across standard and sub-second scales—down to **microseconds ($\mu\text{s}$)** and **nanoseconds ($\text{ns}$)**—at 60+ FPS. Built with **Tailwind CSS**, **DaisyUI**, and a sub-quantum `BigInt` timing engine.
 
