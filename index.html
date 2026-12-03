@@ -96,20 +96,10 @@
           id="pipe-toggle"
           type="button"
           aria-pressed="false"
-          title="Pipe"
-          class="btn btn-ghost btn-xs btn-circle opacity-30 hover:opacity-75 transition-opacity select-none text-xs"
+          title="Pipe: Off"
+          class="btn btn-ghost btn-xs btn-circle border border-transparent opacity-35 hover:opacity-75 transition-all select-none text-xs"
         >
-          <span id="pipe-icon" class="grayscale">🪈</span>
-        </button>
-
-        <!-- Temporary Debug Trigger for Pipe Sound -->
-        <button
-          id="pipe-debug-play"
-          type="button"
-          title="Debug: Play Pipe Now"
-          class="btn btn-ghost btn-xs border border-base-300 font-mono text-[10px] opacity-60 hover:opacity-100"
-        >
-          TEST
+          <span id="pipe-icon" class="grayscale transition-all">🪈</span>
         </button>
 
         <!-- DaisyUI Light / Dark Mode Swap Toggle -->
@@ -545,7 +535,6 @@
       const elHtml = document.documentElement;
       const elThemeToggle = document.getElementById('theme-toggle');
       const elPipeToggle = document.getElementById('pipe-toggle');
-      const elPipeDebugPlay = document.getElementById('pipe-debug-play');
       const elPipeIcon = document.getElementById('pipe-icon');
       const elStatusDot = document.getElementById('status-dot');
       const elTimerCountBadge = document.getElementById('timer-count-badge');
@@ -1433,10 +1422,11 @@
       elPipeToggle.addEventListener('click', () => {
         pipeEnabled = !pipeEnabled;
         elPipeToggle.setAttribute('aria-pressed', String(pipeEnabled));
+        elPipeToggle.title = pipeEnabled ? 'Pipe: On' : 'Pipe: Off';
         if (pipeEnabled) {
           unlockPipeAudio();
-          elPipeToggle.classList.remove('opacity-30');
-          elPipeToggle.classList.add('opacity-75');
+          elPipeToggle.classList.remove('opacity-35', 'border-transparent');
+          elPipeToggle.classList.add('opacity-100', 'bg-primary/15', 'border-primary/40');
           elPipeIcon.classList.remove('grayscale');
           scheduleNextPipeDrop();
         } else {
@@ -1444,14 +1434,10 @@
             clearTimeout(pipeTimerId);
             pipeTimerId = null;
           }
-          elPipeToggle.classList.remove('opacity-75');
-          elPipeToggle.classList.add('opacity-30');
+          elPipeToggle.classList.remove('opacity-100', 'bg-primary/15', 'border-primary/40');
+          elPipeToggle.classList.add('opacity-35', 'border-transparent');
           elPipeIcon.classList.add('grayscale');
         }
-      });
-
-      elPipeDebugPlay.addEventListener('click', () => {
-        playDroppingPipeSound();
       });
 
       elNavFocus.addEventListener('click', () => switchWorkspaceView('focus'));
