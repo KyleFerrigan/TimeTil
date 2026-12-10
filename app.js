@@ -1475,7 +1475,7 @@
             if (notificationsSupported() && Notification.permission === 'default') {
               promptNotificationPermission();
             }
-            playPipeSound();
+            // No sound on toggle — the bell only alerts when a timer actually expires
           }
         });
       }
@@ -1701,8 +1701,16 @@
         }
         updatePipeToggleUI();
 
-        // Prompt for browser notification permission on initial page open
+        // Prompt for browser notification permission on initial page open.
+        // Browsers require a user gesture for requestPermission() on some
+        // platforms, so also retry on the first interaction if still default.
         promptNotificationPermission();
+        if (notificationsSupported() && Notification.permission === 'default') {
+          document.addEventListener('pointerdown', function retryNotifPrompt() {
+            document.removeEventListener('pointerdown', retryNotifPrompt);
+            promptNotificationPermission();
+          }, { once: true, capture: true });
+        }
 
         // 2. Restore Dashboard Sort, Custom Order & Column Count from Cookie
         loadDashboardPrefsFromCookie();
