@@ -1,0 +1,42 @@
+    /* Enforce strict tabular numerals so rapidly ticking digits never jitter */
+    .tabular-readout {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1, "zero" 1;
+    }
+
+    /* Subtle animated pulse for active telemetry indicator */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.35); opacity: 0; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+    .status-pulse {
+      position: relative;
+    }
+    .status-pulse::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 9999px;
+      background-color: currentColor;
+      animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    /* Custom scrollbar for multi-timer tab strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Drag-and-drop visual feedback on Dashboard cards */
+    .dash-card-dragging {
+      opacity: 0.45;
+      transform: scale(0.985);
+    }
+    .dash-card-drop-target {
+      outline: 2px dashed oklch(var(--p));
+      outline-offset: 2px;
+    }
