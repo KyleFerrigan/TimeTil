@@ -6,8 +6,10 @@
       // =========================================================================
       const STORAGE_KEY = 'chrono_ns_timers_v2';
       const COOKIE_PREFS_KEY = 'chrono_ns_dash_prefs';
+      const COOKIE_FIRED_KEY = 'chrono_ns_fired_notifs';
       const THEME_STORAGE_KEY = 'chrono_ns_theme';
       const ACCENT_STORAGE_KEY = 'chrono_ns_accent';
+      const NOTIF_STORAGE_KEY = 'chrono_ns_notifications';
       const PIPE_SOUND_FILE = './metal-pipe-clang.mp3';
 
       const NS_PER_MICROSECOND = 1_000n;
@@ -62,7 +64,8 @@
         dashCols: 2,     // 1 to 4 columns on Dashboard
         themePreference: 'system', // 'system' | 'light' | 'dark'
         accentColor: null,
-        pipeEnabled: false,
+        pipeEnabled: true, // bell toggle: sound + browser notification on timer expiry
+        expiredNotifiedIds: new Set(), // timers that already fired their expiry alert
         draggedTimerId: null,
         animationFrameId: null
       };
@@ -135,6 +138,31 @@
           }
           if (parsed && parsed.dashCols !== undefined) {
             state.dashCols = clampDashCols(parsed.dashCols);
+          }
+        } catch (_) {}
+      }
+
+      // Cookie persistence for fired expiry notifications (survives page reloads)
+      function saveFiredNotifsToCookie() {
+        const payload = JSON.stringify(Array.from(state.expiredNotifiedIds));
+        setCookie(COOKIE_FIRED_KEY, payload, 365);
+        try {
+          localStorage.setItem(COOKIE_FIRED_KEY, payload);
+        } catch (_) {}
+      }
+
+      function loadFiredNotifsFromCookie() {
+        let raw = getCookie(COOKIE_FIRED_KEY);
+        if (!raw) {
+          try {
+            raw = localStorage.getItem(COOKIE_FIRED_KEY);
+          } catch (_) {}
+        }
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.expiredNotifiedIds = new Set(parsed.filter((id) => typeof id === 'string'));
           }
         } catch (_) {}
       }
@@ -234,7 +262,7 @@
       }
 
       // =========================================================================
-      // 3. OPTIONAL AMBIENT PIPE SOUND (USER-PROVIDED LOCAL MP3)
+      // 3. TIMER EXPIRY ALERTS: PIPE SOUND + BROWSER NOTIFICATION
       // =========================================================================
       function playPipeSound() {
         if (!state.pipeEnabled) return;
@@ -246,6 +274,58 @@
             playPromise.catch(() => {});
           }
         } catch (_) {}
+      }
+
+      function notificationsSupported() {
+        return typeof window !== 'undefined' && 'Notification' in window;
+      }
+
+      function notificationsAllowed() {
+        return notificationsSupported() && Notification.permission === 'granted';
+      }
+
+      // Ask for browser notification permission (called once on page open)
+      function promptNotificationPermission() {
+        if (!notificationsSupported()) return;
+        if (Notification.permission === 'default') {
+          try {
+            const result = Notification.requestPermission();
+            if (result && typeof result.then === 'function') {
+              result.then(() => updatePipeToggleUI()).catch(() => {});
+            }
+          } catch (_) {}
+        }
+      }
+
+      function sendBrowserNotification(title, body) {
+        if (!state.pipeEnabled || !notificationsAllowed()) return;
+        try {
+          const notif = new Notification(title, {
+            body,
+            icon: 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect x=%278%27 y=%274%27 width=%2748%27 height=%277%27 rx=%273.5%27 fill=%27%237c3aed%27/%3E%3Crect x=%278%27 y=%2753%27 width=%2748%27 height=%277%27 rx=%273.5%27 fill=%27%237c3aed%27/%3E%3Cpath d=%27M14 11 H50 L36 32 L50 53 H14 L28 32 Z%27 fill=%27rgba(148,163,184,0.16)%27 stroke=%27%238b5cf6%27 stroke-width=%273.5%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E',
+            tag: 'timetil-expiry'
+          });
+          notif.onclick = () => {
+            try {
+              window.focus();
+              notif.close();
+            } catch (_) {}
+          };
+        } catch (_) {}
+      }
+
+      // Fired once per timer when its target time is reached
+      function handleTimerExpiry(timer) {
+        if (state.expiredNotifiedIds.has(timer.id)) return;
+        state.expiredNotifiedIds.add(timer.id);
+        saveFiredNotifsToCookie();
+
+        playPipeSound();
+        sendBrowserNotification(
+          `⏰ ${timer.eventName} — Time's up!`,
+          'Your countdown has reached its target.'
+        );
+        showToast(`⏰ ${timer.eventName} reached its target!`);
       }
 
       // =========================================================================
@@ -713,19 +793,36 @@
         }
       });
 
+      const elIconBellOn = document.getElementById('icon-bell-on');
+      const elIconBellOff = document.getElementById('icon-bell-off');
+
       function updatePipeToggleUI() {
         if (!elBtnPipeToggle) return;
-        if (state.pipeEnabled) {
-          elBtnPipeToggle.classList.remove('opacity-35', 'grayscale', 'border-transparent');
-          elBtnPipeToggle.classList.add('opacity-90', 'bg-base-300', 'border-base-content/15');
-          elBtnPipeToggle.title = 'Pipe: On';
-          elBtnPipeToggle.setAttribute('aria-pressed', 'true');
+        const on = state.pipeEnabled;
+
+        if (elIconBellOn) elIconBellOn.classList.toggle('hidden', !on);
+        if (elIconBellOff) elIconBellOff.classList.toggle('hidden', on);
+
+        elBtnPipeToggle.classList.toggle('opacity-35', !on);
+        elBtnPipeToggle.classList.toggle('grayscale', !on);
+        elBtnPipeToggle.classList.toggle('border-transparent', !on);
+        elBtnPipeToggle.classList.toggle('opacity-90', on);
+        elBtnPipeToggle.classList.toggle('bg-base-300', on);
+        elBtnPipeToggle.classList.toggle('border-base-content/15', on);
+
+        const notifState = notificationsSupported() ? Notification.permission : 'unsupported';
+        let title;
+        if (!on) {
+          title = 'Notifications: Off';
+        } else if (notifState === 'denied') {
+          title = 'Notifications: Sound only (browser blocked)';
+        } else if (notifState === 'unsupported') {
+          title = 'Notifications: Sound only (unsupported)';
         } else {
-          elBtnPipeToggle.classList.add('opacity-35', 'grayscale', 'border-transparent');
-          elBtnPipeToggle.classList.remove('opacity-90', 'bg-base-300', 'border-base-content/15');
-          elBtnPipeToggle.title = 'Pipe: Off';
-          elBtnPipeToggle.setAttribute('aria-pressed', 'false');
+          title = 'Notifications: On';
         }
+        elBtnPipeToggle.title = title;
+        elBtnPipeToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
 
       // =========================================================================
@@ -1268,6 +1365,7 @@
             const { isExpired, progressPct, formattedText } = computeTimerMetrics(activeTimer, nowNs);
 
             if (isExpired) {
+              handleTimerExpiry(activeTimer);
               elStatusDot.classList.remove('bg-success');
               elStatusDot.classList.add('bg-error');
               elStatusText.textContent = 'TARGET REACHED (ELAPSED)';
@@ -1295,6 +1393,7 @@
             ref.elPctLabel.textContent = `${progressPct.toFixed(2)}% ELAPSED`;
 
             if (isExpired) {
+              handleTimerExpiry(ref.timer);
               ref.elStatusDot.classList.remove('bg-success');
               ref.elStatusDot.classList.add('bg-error');
               ref.elReadout.classList.remove('text-primary');
@@ -1318,12 +1417,19 @@
       elNavViewFocus.addEventListener('click', () => switchWorkspaceView('focus', false));
       elNavViewDashboard.addEventListener('click', () => switchWorkspaceView('dashboard', false));
 
-      // Pipe Sound Toggle
+      // Notification Bell Toggle (sound + browser notification on expiry)
       if (elBtnPipeToggle) {
         elBtnPipeToggle.addEventListener('click', () => {
           state.pipeEnabled = !state.pipeEnabled;
+          try {
+            localStorage.setItem(NOTIF_STORAGE_KEY, state.pipeEnabled ? 'on' : 'off');
+          } catch (_) {}
           updatePipeToggleUI();
           if (state.pipeEnabled) {
+            // Re-request permission if the user turned notifications back on
+            if (notificationsSupported() && Notification.permission === 'default') {
+              promptNotificationPermission();
+            }
             playPipeSound();
           }
         });
@@ -1408,6 +1514,9 @@
         timer.startTimeMs = Number.isNaN(startParsed) ? Date.now() : startParsed;
         timer.targetTimeMs = targetParsed;
         timer.eventName = elEventNameInput.value.trim() || 'EVENT COUNTDOWN';
+        if (state.expiredNotifiedIds.delete(timer.id)) {
+          saveFiredNotifsToCookie(); // allow re-alerting for the new target
+        }
 
         saveTimersToStorage();
         setFocusEditMode(false);
@@ -1429,6 +1538,9 @@
           }
           timer.startTimeMs = now;
           timer.targetTimeMs = now + offsetSeconds * 1000;
+          if (state.expiredNotifiedIds.delete(timer.id)) {
+            saveFiredNotifsToCookie(); // allow re-alerting for the new target
+          }
           saveTimersToStorage();
           setFocusEditMode(false);
           renderAllWorkspaceUI();
@@ -1534,7 +1646,18 @@
         } catch (_) {}
         applyTheme(savedTheme, false);
         applyAccentColor(savedAccent, false);
+
+        // Restore notification bell preference (default: ON)
+        try {
+          const n = localStorage.getItem(NOTIF_STORAGE_KEY);
+          state.pipeEnabled = n !== 'off';
+        } catch (_) {
+          state.pipeEnabled = true;
+        }
         updatePipeToggleUI();
+
+        // Prompt for browser notification permission on initial page open
+        promptNotificationPermission();
 
         // 2. Restore Dashboard Sort, Custom Order & Column Count from Cookie
         loadDashboardPrefsFromCookie();
@@ -1547,6 +1670,18 @@
           state.activeTimerId = def.id;
         }
         reconcileCustomOrder();
+
+        // 3b. Restore fired-notification cookie & prune IDs of deleted timers
+        loadFiredNotifsFromCookie();
+        const liveIds = new Set(state.timers.map((t) => t.id));
+        let pruned = false;
+        for (const id of Array.from(state.expiredNotifiedIds)) {
+          if (!liveIds.has(id)) {
+            state.expiredNotifiedIds.delete(id);
+            pruned = true;
+          }
+        }
+        if (pruned) saveFiredNotifsToCookie();
 
         // 4. Handle Share Link Query Parameters & Clear URL Params Afterward
         const urlOverrides = parseUrlQueryParams();
