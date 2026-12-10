@@ -264,11 +264,56 @@
       // =========================================================================
       // 3. TIMER EXPIRY ALERTS: PIPE SOUND + BROWSER NOTIFICATION
       // =========================================================================
+      // Preloaded audio pool: browsers block autoplay of audio that wasn't
+      // "unlocked" by a prior user gesture, so we warm up a pool of Audio
+      // elements on the first click/keypress and reuse them on expiry.
+      const audioPool = [];
+      const AUDIO_POOL_SIZE = 4;
+      let audioUnlocked = false;
+
+      function buildAudioPool() {
+        for (let i = 0; i < AUDIO_POOL_SIZE; i++) {
+          const a = new Audio(PIPE_SOUND_FILE);
+          a.preload = 'auto';
+          a.volume = 0.65;
+          audioPool.push(a);
+        }
+      }
+
+      function unlockAudio() {
+        if (audioUnlocked) return;
+        audioUnlocked = true;
+        try {
+          buildAudioPool();
+          // Play each pooled element silently once to satisfy autoplay policies
+          audioPool.forEach((a) => {
+            const p = a.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => {
+                a.pause();
+                a.currentTime = 0;
+              }).catch(() => {});
+            }
+          });
+        } catch (_) {}
+      }
+
+      // Capture the first user interaction anywhere on the page to unlock audio
+      ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+        document.addEventListener(evt, unlockAudio, { once: true, capture: true, passive: true });
+      });
+
       function playPipeSound() {
         if (!state.pipeEnabled) return;
         try {
-          const audio = new Audio(PIPE_SOUND_FILE);
-          audio.volume = 0.65;
+          if (!audioUnlocked) {
+            // No gesture recorded yet — try directly (may still work) and unlock for next time
+            unlockAudio();
+          }
+          // Find a pooled element that isn't currently playing, else grab the first
+          let audio = audioPool.find((a) => a.paused) || audioPool[0];
+          if (!audio) return;
+          audio.currentTime = 0;
           const playPromise = audio.play();
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {});
