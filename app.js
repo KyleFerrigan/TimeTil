@@ -1566,7 +1566,6 @@
         saveTimersToStorage();
         setFocusEditMode(false);
         renderAllWorkspaceUI();
-        playPipeSound();
         showToast('Timer saved.');
       });
 
@@ -1589,7 +1588,6 @@
           saveTimersToStorage();
           setFocusEditMode(false);
           renderAllWorkspaceUI();
-          playPipeSound();
           showToast(`Timer set to +${offsetSeconds >= 3600 ? (offsetSeconds / 3600) + 'h' : offsetSeconds >= 60 ? (offsetSeconds / 60) + 'm' : offsetSeconds + 's'}.`);
         });
       });
@@ -1675,7 +1673,6 @@
           unit
         }, true, false);
         elDashCreatePanel.classList.add('hidden');
-        playPipeSound();
         showToast('New timer added!');
       });
 
