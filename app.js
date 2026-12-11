@@ -26,7 +26,7 @@
       const MIN_DECIMALS = 0;
       const MAX_DECIMALS = 3;
       const MIN_DASH_COLS = 1;
-      const MAX_DASH_COLS = 4;
+      const MAX_DASH_COLS = 3;
 
       const UNIT_META = {
         dynamic: { short: 'DYN' },
@@ -1033,13 +1033,11 @@
         }
 
         if (elDashboardGrid) {
-          elDashboardGrid.classList.remove('md:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4');
+          elDashboardGrid.classList.remove('md:grid-cols-2', 'lg:grid-cols-3');
           if (cols === 2) {
             elDashboardGrid.classList.add('md:grid-cols-2');
           } else if (cols === 3) {
             elDashboardGrid.classList.add('md:grid-cols-2', 'lg:grid-cols-3');
-          } else if (cols === 4) {
-            elDashboardGrid.classList.add('md:grid-cols-2', 'lg:grid-cols-4');
           }
         }
       }
@@ -1247,44 +1245,41 @@
                 </div>
               </div>
 
-              <!-- Scale Selector Bar & Decimal Precision Controls -->
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-[11px] font-mono uppercase opacity-60">Unit:</span>
-                  <div
-                    data-role="unit-bar"
-                    class="flex items-center bg-base-300/80 p-0.5 rounded-lg border border-base-content/10"
-                    role="group"
-                    aria-label="Select timer scale"
-                  >
-                    ${VALID_UNITS.map((u) => `
-                      <button
-                        type="button"
-                        data-unit="${u}"
-                        class="btn btn-xs font-mono text-[10px] px-1.5 min-h-0 h-5 rounded-md ${
-                          timer.unit === u ? 'btn-primary' : 'btn-ghost'
-                        }"
-                        title="${u.charAt(0).toUpperCase() + u.slice(1)}"
-                        aria-pressed="${timer.unit === u}"
-                      >${UNIT_META[u].short}</button>
-                    `).join('')}
-                  </div>
+              <!-- Scale Selector Bar & Decimal Precision Controls (single line, no overflow) -->
+              <div class="flex items-center gap-2 min-w-0">
+                <div
+                  data-role="unit-bar"
+                  class="flex items-center bg-base-300/80 p-0.5 rounded-lg border border-base-content/10 shrink min-w-0 overflow-hidden"
+                  role="group"
+                  aria-label="Select timer scale"
+                >
+                  ${VALID_UNITS.map((u) => `
+                    <button
+                      type="button"
+                      data-unit="${u}"
+                      class="btn btn-xs font-mono text-[10px] px-1 min-h-0 h-5 rounded-md shrink-0 ${
+                        timer.unit === u ? 'btn-primary' : 'btn-ghost'
+                      }"
+                      title="${u.charAt(0).toUpperCase() + u.slice(1)}"
+                      aria-pressed="${timer.unit === u}"
+                    >${UNIT_META[u].short}</button>
+                  `).join('')}
                 </div>
 
-                <div class="flex items-center gap-1 bg-base-300/80 px-2 py-0.5 rounded-lg border border-base-content/10">
+                <div class="flex items-center gap-0.5 bg-base-300/80 px-1.5 py-0.5 rounded-lg border border-base-content/10 shrink-0">
                   <button
                     type="button"
                     data-action="dec-minus"
-                    class="btn btn-xs btn-ghost px-1.5 min-h-0 h-5 font-mono"
+                    class="btn btn-xs btn-ghost px-1 min-h-0 h-5 font-mono"
                     ${isNano || timer.decimals <= MIN_DECIMALS ? 'disabled' : ''}
                   >−</button>
-                  <span data-role="dp-label" class="font-mono text-[11px] font-semibold px-1 min-w-[2.6rem] text-center">
+                  <span data-role="dp-label" class="font-mono text-[11px] font-semibold px-0.5 min-w-[2.2rem] text-center">
                     ${dpText}
                   </span>
                   <button
                     type="button"
                     data-action="dec-plus"
-                    class="btn btn-xs btn-ghost px-1.5 min-h-0 h-5 font-mono"
+                    class="btn btn-xs btn-ghost px-1 min-h-0 h-5 font-mono"
                     ${isNano || timer.decimals >= MAX_DECIMALS ? 'disabled' : ''}
                   >+</button>
                 </div>
