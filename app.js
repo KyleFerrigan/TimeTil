@@ -1096,7 +1096,6 @@
             canDelete ? 'pr-1.5' : ''
           }`;
           selectBtn.innerHTML = `
-            <span class="opacity-65">#${idx + 1}</span>
             <span class="max-w-[130px] truncate font-semibold">${escapeHtml(t.eventName)}</span>
           `;
           selectBtn.addEventListener('click', () => selectActiveTimer(t.id, false, false));
@@ -1232,7 +1231,7 @@
 
               <!-- Title on Its Own Line (wraps, never truncated) -->
               <h2 class="font-bold text-base sm:text-lg leading-snug break-words" title="${escapeHtml(timer.eventName)}">
-                <span class="font-mono text-xs opacity-50 mr-1">#${idx + 1}</span>${escapeHtml(timer.eventName)}
+                ${escapeHtml(timer.eventName)}
               </h2>
 
               <!-- Live Readout Box -->
