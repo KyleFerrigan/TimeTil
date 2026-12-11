@@ -126,6 +126,20 @@
           </button>
         </div>
 
+        <!-- Options Menu Button -->
+        <button
+          id="btn-options"
+          type="button"
+          class="btn btn-ghost btn-square btn-xs h-7 w-7 min-h-0 rounded-md"
+          title="Options"
+          aria-label="Open options menu"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+
         <!-- Circular Accent Color Picker -->
         <label
           id="accent-color-swatch"
@@ -524,6 +538,47 @@
     </section>
   </main>
 
+  <!-- Options Menu Modal -->
+  <dialog id="options-modal" class="modal">
+    <div class="modal-box bg-base-200 border border-base-content/10 rounded-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg font-mono uppercase tracking-wider">
+          <span class="text-primary">//</span> Options
+        </h3>
+        <button
+          id="btn-options-close"
+          type="button"
+          class="btn btn-sm btn-ghost btn-circle"
+          title="Close"
+          aria-label="Close options"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-4">
+        <!-- Option: Thousands Separators -->
+        <label class="flex items-center justify-between gap-4 cursor-pointer bg-base-300/60 border border-base-content/10 rounded-xl px-4 py-3">
+          <div class="flex flex-col">
+            <span class="font-semibold text-sm">Digit Commas</span>
+            <span class="text-xs font-mono opacity-60 mt-0.5">
+              Display thousands separators (e.g. 1,234,567) in countdown readouts
+            </span>
+          </div>
+          <input
+            id="toggle-comma-separators"
+            type="checkbox"
+            class="toggle toggle-primary"
+            checked
+          />
+        </label>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+      <button type="submit" aria-label="Close options">close</button>
+    </form>
+  </dialog>
+
   <!-- Toast Notification Banner (Non-blocking feedback) -->
   <div id="toast-container" class="toast toast-bottom toast-end z-50 hidden">
     <div class="alert alert-success shadow-lg font-mono text-xs py-2.5 px-4 rounded-xl">
@@ -537,6 +592,6 @@
   </footer>
 
   <!-- Core Countdown & Multi-Timer State Engine -->
-  <script src="app.js?v=20261210b"></script>
+  <script src="app.js?v=20261210c"></script>
 </body>
 </html>

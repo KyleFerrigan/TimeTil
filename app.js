@@ -67,7 +67,8 @@
         pipeEnabled: true, // bell toggle: sound + browser notification on timer expiry
         expiredNotifiedIds: new Set(), // timers that already fired their expiry alert
         draggedTimerId: null,
-        animationFrameId: null
+        animationFrameId: null,
+        commaSeparators: true // options: display thousands separators in readouts
       };
 
       function generateId() {
@@ -112,7 +113,8 @@
         const payload = JSON.stringify({
           sortBy: state.sortBy,
           customOrder: state.customOrder,
-          dashCols: state.dashCols
+          dashCols: state.dashCols,
+          commaSeparators: state.commaSeparators
         });
         setCookie(COOKIE_PREFS_KEY, payload, 365);
         try {
@@ -138,6 +140,9 @@
           }
           if (parsed && parsed.dashCols !== undefined) {
             state.dashCols = clampDashCols(parsed.dashCols);
+          }
+          if (parsed && parsed.commaSeparators !== undefined) {
+            state.commaSeparators = parsed.commaSeparators !== false;
           }
         } catch (_) {}
       }
@@ -439,6 +444,12 @@
       const elToastContainer = document.getElementById('toast-container');
       const elToastMessage = document.getElementById('toast-message');
 
+      // Options Modal
+      const elBtnOptions = document.getElementById('btn-options');
+      const elOptionsModal = document.getElementById('options-modal');
+      const elBtnOptionsClose = document.getElementById('btn-options-close');
+      const elToggleCommaSeparators = document.getElementById('toggle-comma-separators');
+
       // =========================================================================
       // 5. FORMATTING & MATHEMATICAL SCALING UTILITIES
       // =========================================================================
@@ -453,6 +464,9 @@
       function addThousandsSeparators(bigIntVal) {
         const isNeg = bigIntVal < 0n;
         const digits = (isNeg ? -bigIntVal : bigIntVal).toString();
+        if (!state.commaSeparators) {
+          return isNeg ? `-${digits}` : digits;
+        }
         const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         return isNeg ? `-${formatted}` : formatted;
       }
@@ -868,6 +882,36 @@
         }
         elBtnPipeToggle.title = title;
         elBtnPipeToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+
+      // =========================================================================
+      // 7b. OPTIONS MODAL
+      // =========================================================================
+      function openOptionsModal() {
+        if (!elOptionsModal) return;
+        if (elToggleCommaSeparators) {
+          elToggleCommaSeparators.checked = state.commaSeparators;
+        }
+        if (typeof elOptionsModal.showModal === 'function') {
+          elOptionsModal.showModal();
+        } else {
+          elOptionsModal.setAttribute('open', '');
+        }
+      }
+
+      function closeOptionsModal() {
+        if (!elOptionsModal) return;
+        if (typeof elOptionsModal.close === 'function') {
+          elOptionsModal.close();
+        } else {
+          elOptionsModal.removeAttribute('open');
+        }
+      }
+
+      function updateOptionsUI() {
+        if (elToggleCommaSeparators) {
+          elToggleCommaSeparators.checked = state.commaSeparators;
+        }
       }
 
       // =========================================================================
@@ -1471,6 +1515,31 @@
       elNavViewFocus.addEventListener('click', () => switchWorkspaceView('focus', false));
       elNavViewDashboard.addEventListener('click', () => switchWorkspaceView('dashboard', false));
 
+      // Options Modal Open/Close
+      if (elBtnOptions) {
+        elBtnOptions.addEventListener('click', openOptionsModal);
+      }
+      if (elBtnOptionsClose) {
+        elBtnOptionsClose.addEventListener('click', closeOptionsModal);
+      }
+      if (elOptionsModal) {
+        // Close when clicking the backdrop (outside the modal box)
+        elOptionsModal.addEventListener('click', (e) => {
+          if (e.target === elOptionsModal) closeOptionsModal();
+        });
+      }
+      // Native <dialog> handles Escape automatically; nothing extra needed here.
+
+      // Options: Comma Separators Toggle
+      if (elToggleCommaSeparators) {
+        elToggleCommaSeparators.addEventListener('change', () => {
+          state.commaSeparators = elToggleCommaSeparators.checked;
+          saveDashboardPrefsToCookie();
+          renderAllWorkspaceUI();
+          showToast(state.commaSeparators ? 'Thousands separators enabled.' : 'Thousands separators disabled.');
+        });
+      }
+
       // Notification Bell Toggle (sound + browser notification on expiry)
       if (elBtnPipeToggle) {
         elBtnPipeToggle.addEventListener('click', () => {
@@ -1720,6 +1789,7 @@
 
         // 2. Restore Dashboard Sort, Custom Order & Column Count from Cookie
         loadDashboardPrefsFromCookie();
+        updateOptionsUI();
 
         // 3. Load Saved Timers (or create default)
         const hasLoaded = loadTimersFromStorage();
