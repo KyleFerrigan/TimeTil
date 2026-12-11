@@ -1182,20 +1182,26 @@
 
           card.innerHTML = `
             <div class="card-body p-5 gap-4">
-              <!-- Card Top Row: Drag Handle + Index + Status + Actions -->
-              <div class="flex items-start justify-between gap-2">
+              <!-- Card Top Row: Drag Handle + Status + Actions -->
+              <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <button
                     type="button"
                     data-action="drag-handle"
-                    class="cursor-grab active:cursor-grabbing text-base-content/40 hover:text-primary px-1 py-0.5 rounded select-none font-mono text-sm leading-none shrink-0"
+                    class="cursor-grab active:cursor-grabbing text-base-content/40 hover:text-primary p-1 rounded select-none shrink-0 touch-none"
                     title="Drag card to reorder"
                     aria-label="Drag to reorder"
-                  >⋮⋮</button>
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 pointer-events-none" aria-hidden="true">
+                      <circle cx="9" cy="6" r="1.6" />
+                      <circle cx="15" cy="6" r="1.6" />
+                      <circle cx="9" cy="12" r="1.6" />
+                      <circle cx="15" cy="12" r="1.6" />
+                      <circle cx="9" cy="18" r="1.6" />
+                      <circle cx="15" cy="18" r="1.6" />
+                    </svg>
+                  </button>
                   <span data-role="status-dot" class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
-                  <h2 class="font-bold text-base sm:text-lg truncate" title="${escapeHtml(timer.eventName)}">
-                    <span class="font-mono text-xs opacity-50 mr-1">#${idx + 1}</span>${escapeHtml(timer.eventName)}
-                  </h2>
                 </div>
 
                 <div class="flex items-center gap-1 shrink-0">
@@ -1225,6 +1231,11 @@
                   </button>
                 </div>
               </div>
+
+              <!-- Title on Its Own Line (wraps, never truncated) -->
+              <h2 class="font-bold text-base sm:text-lg leading-snug break-words" title="${escapeHtml(timer.eventName)}">
+                <span class="font-mono text-xs opacity-50 mr-1">#${idx + 1}</span>${escapeHtml(timer.eventName)}
+              </h2>
 
               <!-- Live Readout Box -->
               <div class="w-full py-3.5 px-3 rounded-xl bg-base-300/75 border border-base-content/5 overflow-x-auto">
