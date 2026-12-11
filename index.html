@@ -56,19 +56,22 @@
       <!-- Center Workspace Mode Switcher -->
       <div class="flex items-center bg-base-300 p-1 rounded-xl border border-base-content/10">
         <button
-          id="nav-view-focus"
-          type="button"
-          class="btn btn-xs sm:btn-sm btn-primary font-mono text-xs rounded-lg"
-        >
-          Focus View
-        </button>
-        <button
           id="nav-view-dashboard"
           type="button"
           class="btn btn-xs sm:btn-sm btn-ghost font-mono text-xs rounded-lg gap-1.5"
         >
           <span>Dashboard</span>
-          <span id="nav-timer-count" class="badge badge-xs badge-neutral font-mono">1</span>
+          <span
+            id="nav-timer-count"
+            class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-base-content/15 text-base-content/80 font-mono text-[10px] font-bold leading-none"
+          >1</span>
+        </button>
+        <button
+          id="nav-view-focus"
+          type="button"
+          class="btn btn-xs sm:btn-sm btn-primary font-mono text-xs rounded-lg"
+        >
+          Focus View
         </button>
       </div>
 
