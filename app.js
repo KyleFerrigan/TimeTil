@@ -1236,24 +1236,28 @@
                 </div>
               </div>
 
-              <!-- Scale Selector & Decimal Precision Controls -->
+              <!-- Scale Selector Bar & Decimal Precision Controls -->
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-[11px] font-mono uppercase opacity-60">Unit:</span>
-                  <select
-                    data-role="unit-select"
-                    class="select select-bordered select-xs bg-base-100 font-mono text-xs min-h-0 h-6 pl-2 pr-6"
+                  <div
+                    data-role="unit-bar"
+                    class="flex items-center bg-base-300/80 p-0.5 rounded-lg border border-base-content/10"
+                    role="group"
                     aria-label="Select timer scale"
                   >
-                    <option value="dynamic" ${timer.unit === 'dynamic' ? 'selected' : ''}>DYN</option>
-                    <option value="years" ${timer.unit === 'years' ? 'selected' : ''}>YR</option>
-                    <option value="days" ${timer.unit === 'days' ? 'selected' : ''}>DAY</option>
-                    <option value="hours" ${timer.unit === 'hours' ? 'selected' : ''}>HR</option>
-                    <option value="minutes" ${timer.unit === 'minutes' ? 'selected' : ''}>MIN</option>
-                    <option value="seconds" ${timer.unit === 'seconds' ? 'selected' : ''}>SEC</option>
-                    <option value="microseconds" ${timer.unit === 'microseconds' ? 'selected' : ''}>µs</option>
-                    <option value="nanoseconds" ${timer.unit === 'nanoseconds' ? 'selected' : ''}>ns</option>
-                  </select>
+                    ${VALID_UNITS.map((u) => `
+                      <button
+                        type="button"
+                        data-unit="${u}"
+                        class="btn btn-xs font-mono text-[10px] px-1.5 min-h-0 h-5 rounded-md ${
+                          timer.unit === u ? 'btn-primary' : 'btn-ghost'
+                        }"
+                        title="${u.charAt(0).toUpperCase() + u.slice(1)}"
+                        aria-pressed="${timer.unit === u}"
+                      >${UNIT_META[u].short}</button>
+                    `).join('')}
+                  </div>
                 </div>
 
                 <div class="flex items-center gap-1 bg-base-300/80 px-2 py-0.5 rounded-lg border border-base-content/10">
@@ -1349,17 +1353,17 @@
             deleteTimerById(timer.id);
           });
 
-          const elUnitSelect = card.querySelector('[data-role="unit-select"]');
-          elUnitSelect.addEventListener('change', (e) => {
-            const newUnit = e.target.value;
-            if (VALID_UNITS.includes(newUnit)) {
+          card.querySelectorAll('[data-role="unit-bar"] [data-unit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const newUnit = btn.dataset.unit;
+              if (!VALID_UNITS.includes(newUnit) || newUnit === timer.unit) return;
               timer.unit = newUnit;
               if (!timer.dpCustomized) {
                 timer.decimals = 0;
               }
               saveTimersToStorage();
               buildDashboardGrid();
-            }
+            });
           });
 
           card.querySelector('[data-action="dec-minus"]').addEventListener('click', () => {
