@@ -69,7 +69,7 @@
         expiredNotifiedIds: new Set(), // timers that already fired their expiry alert
         draggedTimerId: null,
         animationFrameId: null,
-        sepStyle: 'period' // options: digit separator style — 'none' | 'comma' | 'period'
+        sepStyle: 'comma' // options: digit separator style — 'none' | 'comma' | 'period'
       };
 
       function generateId() {
