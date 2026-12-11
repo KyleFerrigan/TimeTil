@@ -557,21 +557,41 @@
       </div>
 
       <div class="flex flex-col gap-4">
-        <!-- Option: Thousands Separators -->
-        <label class="flex items-center justify-between gap-4 cursor-pointer bg-base-300/60 border border-base-content/10 rounded-xl px-4 py-3">
+        <!-- Option: Thousands Separator Style -->
+        <div class="flex flex-col gap-2 bg-base-300/60 border border-base-content/10 rounded-xl px-4 py-3">
           <div class="flex flex-col">
-            <span class="font-semibold text-sm">Digit Commas</span>
+            <span class="font-semibold text-sm">Digit Separator</span>
             <span class="text-xs font-mono opacity-60 mt-0.5">
-              Display thousands separators (e.g. 1,234,567) in countdown readouts
+              Separator between digit groups in countdown readouts
             </span>
           </div>
-          <input
-            id="toggle-comma-separators"
-            type="checkbox"
-            class="toggle toggle-primary"
-            checked
-          />
-        </label>
+          <div
+            id="sep-style-bar"
+            class="flex items-center bg-base-300 p-0.5 rounded-lg border border-base-content/10 self-start"
+            role="group"
+            aria-label="Digit separator style"
+          >
+            <button
+              type="button"
+              data-sep="none"
+              class="btn btn-xs font-mono text-[11px] px-2.5 min-h-0 h-6 rounded-md btn-ghost"
+              title="No separator (1234567)"
+            >NONE</button>
+            <button
+              type="button"
+              data-sep="comma"
+              class="btn btn-xs font-mono text-[11px] px-2.5 min-h-0 h-6 rounded-md btn-ghost"
+              title="Comma separator (1,234,567)"
+            >COMMA</button>
+            <button
+              type="button"
+              data-sep="period"
+              class="btn btn-xs font-mono text-[11px] px-2.5 min-h-0 h-6 rounded-md btn-ghost"
+              title="Period separator (1.234.567)"
+            >PERIOD</button>
+          </div>
+          <span id="sep-style-preview" class="font-mono text-xs opacity-70">Preview: 1234567</span>
+        </div>
       </div>
     </div>
     <form method="dialog" class="modal-backdrop">
@@ -592,6 +612,6 @@
   </footer>
 
   <!-- Core Countdown & Multi-Timer State Engine -->
-  <script src="app.js?v=20261210c"></script>
+  <script src="app.js?v=20261210d"></script>
 </body>
 </html>

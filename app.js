@@ -22,6 +22,7 @@
       const NS_PER_YEAR        = 31_556_952_000_000_000n; // Average Gregorian year (365.2425 days)
 
       const VALID_UNITS = ['dynamic', 'years', 'days', 'hours', 'minutes', 'seconds', 'microseconds', 'nanoseconds'];
+      const VALID_SEP_STYLES = ['none', 'comma', 'period'];
       const VALID_SORTS = ['added', 'soonest', 'furthest', 'custom'];
       const MIN_DECIMALS = 0;
       const MAX_DECIMALS = 3;
@@ -68,7 +69,7 @@
         expiredNotifiedIds: new Set(), // timers that already fired their expiry alert
         draggedTimerId: null,
         animationFrameId: null,
-        commaSeparators: true // options: display thousands separators in readouts
+        sepStyle: 'period' // options: digit separator style — 'none' | 'comma' | 'period'
       };
 
       function generateId() {
@@ -114,7 +115,7 @@
           sortBy: state.sortBy,
           customOrder: state.customOrder,
           dashCols: state.dashCols,
-          commaSeparators: state.commaSeparators
+          sepStyle: state.sepStyle
         });
         setCookie(COOKIE_PREFS_KEY, payload, 365);
         try {
@@ -141,8 +142,8 @@
           if (parsed && parsed.dashCols !== undefined) {
             state.dashCols = clampDashCols(parsed.dashCols);
           }
-          if (parsed && parsed.commaSeparators !== undefined) {
-            state.commaSeparators = parsed.commaSeparators !== false;
+          if (parsed && VALID_SEP_STYLES.includes(parsed.sepStyle)) {
+            state.sepStyle = parsed.sepStyle;
           }
         } catch (_) {}
       }
@@ -448,7 +449,8 @@
       const elBtnOptions = document.getElementById('btn-options');
       const elOptionsModal = document.getElementById('options-modal');
       const elBtnOptionsClose = document.getElementById('btn-options-close');
-      const elToggleCommaSeparators = document.getElementById('toggle-comma-separators');
+      const elSepStyleBar = document.getElementById('sep-style-bar');
+      const elSepStylePreview = document.getElementById('sep-style-preview');
 
       // =========================================================================
       // 5. FORMATTING & MATHEMATICAL SCALING UTILITIES
@@ -464,10 +466,11 @@
       function addThousandsSeparators(bigIntVal) {
         const isNeg = bigIntVal < 0n;
         const digits = (isNeg ? -bigIntVal : bigIntVal).toString();
-        if (!state.commaSeparators) {
+        const sepChar = state.sepStyle === 'comma' ? ',' : state.sepStyle === 'period' ? '.' : '';
+        if (!sepChar) {
           return isNeg ? `-${digits}` : digits;
         }
-        const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, sepChar);
         return isNeg ? `-${formatted}` : formatted;
       }
 
@@ -889,9 +892,7 @@
       // =========================================================================
       function openOptionsModal() {
         if (!elOptionsModal) return;
-        if (elToggleCommaSeparators) {
-          elToggleCommaSeparators.checked = state.commaSeparators;
-        }
+        updateOptionsUI();
         if (typeof elOptionsModal.showModal === 'function') {
           elOptionsModal.showModal();
         } else {
@@ -909,8 +910,17 @@
       }
 
       function updateOptionsUI() {
-        if (elToggleCommaSeparators) {
-          elToggleCommaSeparators.checked = state.commaSeparators;
+        if (elSepStyleBar) {
+          elSepStyleBar.querySelectorAll('[data-sep]').forEach((btn) => {
+            const isActive = btn.dataset.sep === state.sepStyle;
+            btn.classList.toggle('btn-primary', isActive);
+            btn.classList.toggle('btn-ghost', !isActive);
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+          });
+        }
+        if (elSepStylePreview) {
+          const sample = addThousandsSeparators(1234567n);
+          elSepStylePreview.textContent = `Preview: ${sample}`;
         }
       }
 
@@ -1530,13 +1540,18 @@
       }
       // Native <dialog> handles Escape automatically; nothing extra needed here.
 
-      // Options: Comma Separators Toggle
-      if (elToggleCommaSeparators) {
-        elToggleCommaSeparators.addEventListener('change', () => {
-          state.commaSeparators = elToggleCommaSeparators.checked;
-          saveDashboardPrefsToCookie();
-          renderAllWorkspaceUI();
-          showToast(state.commaSeparators ? 'Thousands separators enabled.' : 'Thousands separators disabled.');
+      // Options: Digit Separator Style Selector
+      if (elSepStyleBar) {
+        elSepStyleBar.querySelectorAll('[data-sep]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const newStyle = btn.dataset.sep;
+            if (!VALID_SEP_STYLES.includes(newStyle) || newStyle === state.sepStyle) return;
+            state.sepStyle = newStyle;
+            saveDashboardPrefsToCookie();
+            updateOptionsUI();
+            renderAllWorkspaceUI();
+            showToast(`Digit separator set to ${newStyle}.`);
+          });
         });
       }
 
